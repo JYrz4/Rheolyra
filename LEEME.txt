@@ -1,0 +1,15 @@
+RHEOLYRA · LABORATORIO INTERACTIVO DE ELECTRÓNICA
+
+Esta carpeta contiene los fuentes. Tras verificar su procedencia y desde un
+entorno de desarrollo aislado, usa la versión de Node.js de .node-version,
+npm ci --ignore-scripts y npm run start. El comando imprime la dirección
+http://127.0.0.1:4178 una vez que su propio servidor adquiere el puerto.
+
+Para el portátil Windows, sigue docs/DISTRIBUCION.md. La biblioteca permanece
+en IndexedDB por perfil y origen. Exporta una copia antes de trasladarla.
+El menú Copias importa circuitos individuales y bibliotecas. El cifrado
+protege el archivo exportado.
+
+Documentación: MANUAL-DE-USUARIO.md, docs/ARCHITECTURE.md,
+docs/MATHEMATICAL-ENGINE.md, docs/TESTING-AND-PERFORMANCE.md,
+docs/DISTRIBUCION.md y docs/VALIDACION-WINDOWS.md.

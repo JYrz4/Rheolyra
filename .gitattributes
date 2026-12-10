@@ -1,0 +1,10 @@
+# Sources are LF everywhere so builds and their identity do not depend on core.autocrlf.
+* text=auto eol=lf
+# Windows launchers and notes opened from Explorer keep CRLF.
+*.cmd text eol=crlf
+packaging/*.txt text eol=crlf
+*.png binary
+*.zip binary
+*.exe binary
+
+packaging/*.ps1 text eol=lf

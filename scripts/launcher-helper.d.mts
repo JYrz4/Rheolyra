@@ -1,0 +1,11 @@
+export const OHMNIA_SERVICE_ID: string;
+export const DEFAULT_PORT: number;
+export const NODE_REQUIREMENT: string;
+export type BuildIdentity = { service: string; version: string; buildId: string };
+export function checkNodeVersion(version?: string): { ok: boolean; major: number; message: string };
+export function checkDependencies(root: string): { ok: boolean; missing: string[] };
+export function buildIdentity(root: string): BuildIdentity;
+export function writeBuildMetadata(root: string): void;
+export function isBuildStale(root: string, expected?: BuildIdentity): { stale: boolean; reason: string };
+export function normalizePort(input: unknown): number | null;
+export function acquireStartupLock(port: number): Promise<{ port: number; release(): Promise<void> } | null>;

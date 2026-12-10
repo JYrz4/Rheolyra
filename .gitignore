@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+.npmrc
+
+# Python / Virtual Environments
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Build & Vite
+dist/
+dist-ssr/
+.vite/
+*.local
+
+# Environment, Credentials & Secrets
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*.secret
+*secret*
+*token*
+!src/ui/styles/tokens.css
+credentials*.json
+
+# Databases, Backups, Locks & Exports
+*.sqlite
+*.sqlite3
+*.db
+backups/
+exports/
+*.bak
+ohmnia-backup-*.json
+rheolyra-backup-*.json
+.ohmnia-launch.lock
+
+# Logs & Temp
+*.log
+npm-debug.log*
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+coverage/
+
+# Portable packages
+release/

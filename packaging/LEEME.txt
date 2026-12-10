@@ -1,0 +1,11 @@
+OHMNIA · PORTÁTIL PARA WINDOWS X64
+
+Mantén juntos el ZIP y los archivos externos de la versión. Antes del primer
+arranque, autentica Iniciar-Ohmnia.ps1 con PowerShell del sistema y su suma
+independiente. El lanzador necesita release-manifest.json, la firma CMS
+release-manifest.p7s y la huella SHA-256 autenticada del certificado. Consulta
+la guía de distribución de la versión.
+
+El runtime incluido funciona sin conexión. Mantén abierta la consola. La
+biblioteca pertenece al navegador, perfil y origen http://127.0.0.1:4178.
+Exporta una copia antes de cambiar de perfil, dirección, puerto o equipo.

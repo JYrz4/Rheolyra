@@ -1,0 +1,86 @@
+/* Dedicated high-contrast academic print stylesheet */
+.academic-report {
+  background: #ffffff;
+  color: #0f172a;
+  padding: 20px;
+  border-radius: 6px;
+}
+
+.academic-report h1 {
+  margin: 4px 0;
+  font-size: 20px;
+}
+
+.academic-report h2 {
+  font-size: 14.5px;
+  border-bottom: 1.5px solid #0e7490;
+  padding-bottom: 3px;
+  margin-top: 16px;
+  color: #0e7490;
+}
+
+.report-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #0e7490;
+  margin: 0;
+}
+
+.report-svg-wrap svg {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.report-table th, .report-table td {
+  border: 1px solid #cbd5e1;
+  padding: 5px 7px;
+  text-align: left;
+}
+
+.report-table td.num {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+@media print {
+  @page { margin: 14mm; }
+
+  html:has(.report-preview), body:has(.report-preview), #app:has(.report-preview) {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+  #app:has(.report-preview) > :not(.report-preview) { display: none !important; }
+  .report-preview, .report-preview .modal-card, .printable-report-root {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: white !important;
+  }
+  .academic-report { padding: 0; }
+  .no-print { display: none !important; }
+  .report-sec h2 { break-after: avoid; }
+  .report-svg-wrap, .report-table tr, .report-math-list > * { break-inside: avoid; }
+  .report-svg-wrap svg { max-height: 175mm; width: auto; }
+  .report-table thead { display: table-header-group; }
+  .report-table td { overflow-wrap: anywhere; }
+}

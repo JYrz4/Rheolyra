@@ -1,0 +1,9 @@
+{
+  "version": "24.24.0",
+  "target": "win-x64",
+  "shasumsSha256": "b32739fdcdf461db1b6a446350f9fbc8fe147e65bc38976015c6553181de21cb",
+  "signatureSha256": "fb4a75d822d095c3aae58b81dec0606aa898f4a0aacbe712d97c4ef5e56759af",
+  "releaseKeyFingerprint": "5BE8A3F6C8A5C01D106C0AD820B1A390B168D356",
+  "publisher": "OpenJS Foundation",
+  "archiveTimestamp": "2026-12-09T00:00:00Z"
+}

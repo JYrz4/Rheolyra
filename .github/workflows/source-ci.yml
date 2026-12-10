@@ -1,0 +1,80 @@
+name: Source CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 7 * * 2'
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Exact SHA reviewed for manual validation
+        type: string
+        required: true
+      audit_dependencies:
+        description: Include the registry advisory scan in this manual run
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    name: Source checks (Linux)
+    # Private preflight is manual. Public PRs and pushes use the same check.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.sha == inputs.reviewed_sha) ||
+      ((github.event_name == 'pull_request' || github.event_name == 'push') && github.event.repository.private == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run inventory:check
+      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
+      - run: npm run verify:all
+      - run: git diff --exit-code HEAD -- docs/screenshots
+
+  advisories:
+    name: Dependency advisory scan (npm)
+    if: >-
+      (github.event_name == 'schedule' && github.event.repository.private == false && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.audit_dependencies && github.ref == 'refs/heads/main' && github.sha == inputs.reviewed_sha)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        id: runtime
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Audit production dependencies
+        run: npm audit --package-lock-only --omit=dev --audit-level=high --registry=https://registry.npmjs.org
+      - name: Audit full dependency tree
+        if: (success() || failure()) && steps.runtime.outcome == 'success'
+        run: npm audit --package-lock-only --audit-level=high --registry=https://registry.npmjs.org
+
+  dependency-review:
+    name: Dependency review (PR)
+    if: github.event_name == 'pull_request' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294
+        with:
+          fail-on-severity: high
