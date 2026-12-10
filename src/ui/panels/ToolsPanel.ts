@@ -1,3 +1,4 @@
+import { solveSeriesAc } from '../../tools/acSeries.ts';
 import katex from 'katex';
 import { formatQuantity, parseNumericToken, parseValueWithUnit, type QuantityKind } from '../../core/units.ts';
 import { FORMULA_SHEET, GLOSSARY_TERMS, PRACTICE_EXERCISES } from '../../tools/academicContent.ts';
@@ -27,6 +28,19 @@ export function renderToolsPanel(container: HTMLElement): void {
 
   container.innerHTML = `
     <h2 style="margin:0 0 12px">Herramientas complementarias de laboratorio</h2>
+    <section class="card" aria-labelledby="ac-title">
+      <h3 id="ac-title">Experimento de corriente alterna · RLC serie</h3>
+      <p>Régimen sinusoidal permanente. La fuente es la referencia de fase y sus valores son eficaces (RMS).</p>
+      <div class="cards-grid">
+        <label>Resistencia R (Ω)<input class="input-ctrl" id="ac-r" type="number" value="100" min="0"></label>
+        <label>Inductancia L (H)<input class="input-ctrl" id="ac-l" type="number" value="0.1" min="0"></label>
+        <label>Capacidad C (F)<input class="input-ctrl" id="ac-c" type="number" value="0.00001" min="0"></label>
+        <label>Frecuencia (Hz)<input class="input-ctrl" id="ac-f" type="number" value="50" min="0"></label>
+        <label>Tensión RMS (V)<input class="input-ctrl" id="ac-v" type="number" value="12" min="0"></label>
+      </div>
+      <button class="btn btn-primary" id="ac-calculate">Calcular fasores</button>
+      <div id="ac-result" role="status" aria-live="polite"></div>
+    </section>
     <div class="cards-grid">
       <!-- 1. Resistor color code -->
       <section class="card">
@@ -161,6 +175,23 @@ export function renderToolsPanel(container: HTMLElement): void {
       </div>
     </div>
   `;
+
+  container.querySelector('#ac-calculate')?.addEventListener('click', () => {
+    const output = container.querySelector<HTMLElement>('#ac-result')!;
+    const number = (id: string) => {
+      const field = container.querySelector<HTMLInputElement>(id)!;
+      return field.value.trim() ? field.valueAsNumber : NaN;
+    };
+    try {
+      const r = number('#ac-r');
+      const result = solveSeriesAc(r, number('#ac-l'), number('#ac-c'), number('#ac-f'), number('#ac-v'));
+      const fmt = (value: number) => value.toPrecision(5);
+      output.textContent = 'XL = ' + fmt(result.xl) + ' Ω; XC = ' + fmt(result.xc) + ' Ω; Z = ' + fmt(r) + ' + j(' + fmt(result.x) + ') Ω; |Z| = ' + fmt(result.magnitude) + ' Ω. I = ' + fmt(result.current) + ' A RMS ∠ ' + fmt(result.phaseDeg) + '°. P = ' + fmt(result.active) + ' W; Q = ' + fmt(result.reactive) + ' var; S = ' + fmt(result.apparent) + ' VA; factor de potencia = ' + fmt(result.powerFactor) + '. ' + (result.resonanceHz === null ? 'Sin resonancia LC.' : 'Resonancia ideal: ' + fmt(result.resonanceHz) + ' Hz.');
+    } catch (error) {
+      output.textContent = error instanceof Error ? error.message : 'No se pudo calcular.';
+    }
+  });
+
 
   // Wire up Resistor Color Code
   const updateColorCode = () => {
