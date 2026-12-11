@@ -206,6 +206,8 @@ export class OhmniaLabApp {
   }
 
   private recompute(reuseSolution = false): void {
+    const exportStatus = this.root.querySelector('#export-status');
+    if (exportStatus) exportStatus.textContent = '';
     if (this.analysisFrame !== null) {
       window.cancelAnimationFrame(this.analysisFrame);
       this.analysisFrame = null;
@@ -623,7 +625,7 @@ export class OhmniaLabApp {
       <div class="app-shell">
         <header class="topbar">
           <div class="brand-group">
-            <div class="brand-badge" title="Versión ${appVersion} · biblioteca de desarrollo"><span class="brand-dot"></span> ${PRODUCT_NAME.toUpperCase()}</div>
+            <div class="brand-badge" title="Versión ${appVersion} · biblioteca de la familia 1.4"><span class="brand-dot"></span> ${PRODUCT_NAME.toUpperCase()}</div>
             <small class="dev-version">${appVersion}</small>
             <input class="project-name-input" id="project-name-in" value="${esc(this.diagram.name)}" aria-label="Nombre del circuito"/>
             <span class="save-pill" id="save-status-pill"></span>

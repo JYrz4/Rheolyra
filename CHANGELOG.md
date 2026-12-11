@@ -1,6 +1,13 @@
 # Changelog
 
-## [Sin publicar] — Rheolyra
+## [1.4.0-rc.1] — Candidata de publicación
+
+- Añade análisis AC sinusoidal en el editor con condensadores, inductores, fuentes de tensión y corriente, instrumentos ideales y procedimientos de resolución.
+- Incorpora fasores RMS, barridos cancelables, Bode con referencias diferenciales y ejemplos RC, RL y RLC. El análisis omite magnitudes no fiables y explica los huecos del barrido.
+- Separa la biblioteca 1.4 de la estable 1.3.1. Conserva la biblioteca de desarrollo 1.4 en el mismo perfil y origen. Documenta importación explícita, copia previa y retorno.
+- Comprueba en navegador las compilaciones de 1.3.1, 1.4.0-dev.1 y 1.4.0-rc.1 sobre un mismo origen y valida el Worker con el servidor de producción.
+
+## Cambio de identidad — Rheolyra 1.3.1
 
 - El proyecto pasa a llamarse **Rheolyra**. Cambian el nombre visible, la documentación, los metadatos del paquete y los nombres de los archivos descargados. Se conservan la base `ohmnia_lab_db`, el formato `ohmnia-backup`, las claves de almacenamiento y sincronización, el servicio de salud local y el origen `http://127.0.0.1:4178`, de modo que las bibliotecas y copias existentes siguen funcionando.
 - Añade `docs/PROVENANCE.md` con la procedencia del material y el desarrollo asistido por IA, y la política de licencia de las aportaciones en `CONTRIBUTING.md`.

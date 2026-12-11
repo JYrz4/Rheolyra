@@ -2,9 +2,13 @@
 
 [Español](README.es.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Rheolyra is an offline browser laboratory for drawing and analysing linear DC circuits. It shows the reasoning behind an answer using series/parallel reduction, nodal and mesh analysis, superposition, and Thévenin and Norton equivalents. Guided, exercise and exam modes share the same circuit editor.
+Rheolyra is an offline browser laboratory for drawing and analysing linear DC circuits and sinusoidal AC circuits in steady state. The DC laboratory includes academic methods, guided work, exercises and exams. The AC laboratory includes reactive components, RMS phasors, differential probes, and linear or logarithmic frequency sweeps with Bode plots.
 
-![Rheolyra shows the calculations for a 12 V circuit](docs/screenshots/02-mandatory-12v-step-by-step.png)
+**1.4.0-rc.1** is a release candidate. See the [change log](CHANGELOG.md) and [AC guide](docs/AC-EXPERIMENTAL.md).
+
+![Magnitude and phase Bode plots beside an RC filter in the editor](docs/screenshots/12-ac-bode.png)
+
+[DC worked example](docs/screenshots/02-mandatory-12v-step-by-step.png) · [AC phasor view](docs/screenshots/11-ac-phasors.png)
 
 ## Run the application
 
@@ -21,7 +25,9 @@ Open the loopback URL printed by Vite. Use `npm run start` for the verified prod
 
 Projects live in IndexedDB and are associated with the browser profile and exact origin. The portable and production server use `http://127.0.0.1:4178`. The Vite development server uses port 5173. Export a backup before moving between profiles, origins, or computers. The application UI and full user manual are currently in Spanish.
 
-Use a separate browser profile with synthetic data when testing changes. The production server shares the portable library origin. Review external contributions on hosted CI before running them.
+The 1.4 family uses a library separate from 1.3.1, even on the same origin. Compatible 1.4 development, RC and stable builds use the same library on the same profile and origin. To move from 1.3.1, export its complete library, retain the original file, and import a copy into 1.4 using **Merge**. To return to 1.3.1, use its existing library or restore that original file in 1.3.1. A schema 3 backup cannot be used to reconstruct a 1.3.1 library that was previously overwritten and has no compatible copy.
+
+Use a separate browser profile with synthetic data when testing changes. Review external contributions on hosted CI before running them.
 
 ## Develop and verify
 
@@ -36,6 +42,6 @@ On Linux, install the browser's system dependencies if your distribution needs t
 - [User manual in Spanish](MANUAL-DE-USUARIO.md) and [portable packaging in English and Spanish](docs/DISTRIBUCION.md)
 - [Licences and third-party inventory](THIRD-PARTY-NOTICES.md)
 
-Rheolyra is intended for learning and working with ideal linear DC circuit models. Report output and circuit diagrams can be exported as files for use outside the application. The project includes the [MIT licence](LICENSE) and separate third-party notices.
+Rheolyra uses ideal linear circuit models. AC results use RMS values, a common frequency and the passive sign convention. Sweeps allow up to 256 samples, with gaps where the solver cannot authorise a result. Time-domain simulation and nonlinear devices are outside this release. Report output and circuit diagrams can be exported as files for use outside the application. The project includes the [MIT licence](LICENSE) and separate third-party notices.
 
 Rheolyra was developed with AI coding assistants under the maintainer's direction. It was previously developed under the working name *Ohmnia*, which some internal identifiers keep for compatibility with existing libraries and backups. See [provenance and AI-assisted development](docs/PROVENANCE.md).

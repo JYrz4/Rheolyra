@@ -145,7 +145,13 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
     status.textContent = '';
     drawPhasors();
   };
-  host.querySelectorAll('input, select').forEach(element => element.addEventListener('change', invalidate));
+  host.querySelectorAll('select').forEach(element => element.addEventListener('change', invalidate));
+  host.querySelectorAll('input').forEach(element => element.addEventListener('input', () => {
+    const running = worker !== null;
+    stop();
+    sweepOutput.textContent = '';
+    status.textContent = running ? 'Barrido cancelado al editar el intervalo o la resolución.' : '';
+  }));
   cancel.addEventListener('click', () => {
     stop();
     sweepOutput.textContent = '';
@@ -197,6 +203,10 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
         const finite = points.filter(p => p.transfer.kind === 'finite').length;
         const zeroInput = points.filter(p => p.transfer.kind === 'zero-input').length;
         const zeroOutput = points.filter(p => p.transfer.kind === 'zero-output').length;
+        const diagnostics = new Map<string, number>();
+        for (const point of points) {
+          if (point.diagnostic) diagnostics.set(point.diagnostic, (diagnostics.get(point.diagnostic) ?? 0) + 1);
+        }
         sweepOutput.innerHTML = linePlot('Tensiones (V RMS)', frequencies, series.slice(0, 2), spec.scale) +
           (series.length > 2 ? linePlot('Corrientes (A RMS)', frequencies, series.slice(2), spec.scale) : '') +
           linePlot('Bode · ganancia (dB)', frequencies, [{ label: '20 log₁₀ |Vsal/Vent|', color: colors[0]!,
@@ -206,6 +216,8 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
           '<p>Bode: ' + finite + ' puntos finitos, ' + zeroInput + ' con entrada nula, ' + zeroOutput +
           ' con salida nula (−∞ dB, fase indefinida) y ' + (points.length - finite - zeroInput - zeroOutput) +
           ' no disponibles. Las trazas se interrumpen en los puntos omitidos.</p>' +
+          (diagnostics.size ? '<ul aria-label="Diagnósticos del barrido">' + [...diagnostics].map(([message, count]) =>
+            '<li>' + count + ' muestra(s): ' + esc(message) + '</li>').join('') + '</ul>' : '') +
           (filter ? '<p>' + (summary ? 'Cortes estimados: ' + summary.crossings.map(f => fmt(f) + ' Hz').join(' y ') +
             ' a −3 dB del máximo muestreado.' +
             (summary.width !== null ? ' Ancho estimado: ' + fmt(summary.width) + ' Hz.' : '') +

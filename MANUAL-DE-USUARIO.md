@@ -8,6 +8,10 @@
 
 Desde las fuentes confiables, `npm run start` imprime el mismo origen tras instalar las dependencias con `npm ci --ignore-scripts`.
 
+En la familia 1.4, la biblioteca está separada de 1.3.1. Antes de actualizar, exporta la copia completa desde 1.3.1 y conserva el original. Consulta el [procedimiento de actualización y retorno](docs/AC-EXPERIMENTAL.md#convivencia-y-recuperación).
+
+Para trabajar en corriente alterna elige **AC · Alterna**, introduce la frecuencia común y configura las magnitudes RMS y fases de las fuentes. **Fasores y Bode** permite elegir tensiones diferenciales y corrientes de rama o ejecutar un barrido. La [guía AC](docs/AC-EXPERIMENTAL.md) explica referencias, diagnósticos y límites.
+
 ---
 
 ## 2. Entorno visual y dibujo de circuitos

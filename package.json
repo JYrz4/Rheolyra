@@ -1,8 +1,8 @@
 {
   "name": "rheolyra",
-  "version": "1.4.0-dev.1",
+  "version": "1.4.0-rc.1",
   "private": true,
-  "description": "Rheolyra — Interactive DC Electronics Laboratory for Academic Resolution, Step-by-Step Analysis and Circuit Drawing",
+  "description": "Rheolyra — Offline electronics laboratory for linear DC and sinusoidal AC circuits, with step-by-step analysis and frequency response",
   "license": "MIT",
   "type": "module",
   "scripts": {

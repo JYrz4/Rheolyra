@@ -777,6 +777,7 @@ kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--bo
 .mode-btn[hidden] { display: none; }
 .ac-reference { font-size: 11px; margin: 4px 0 0; color: var(--text-secondary); }
 .ac-control-grid, .ac-phasors { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+.ac-phasors > p { grid-column: 1 / -1; margin: 4px 0; }
 .ac-control-grid label { display: grid; gap: 3px; align-content: start; font-size: 12px; }
 .ac-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ac-figure { margin: 6px 0; padding: 8px; border: 1px solid var(--border-subtle); border-radius: 6px; }

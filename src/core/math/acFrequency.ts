@@ -24,6 +24,7 @@ export interface FrequencyPoint {
   frequency: number;
   values: (AcComplex | null)[];
   transfer: Transfer;
+  diagnostic?: string;
 }
 
 export const phaseOf = (z: AcComplex) => Math.atan2(z.im, z.re) * 180 / Math.PI;
@@ -83,6 +84,7 @@ export function sweepCircuit(diagram: CircuitDiagram, spec: SweepSpec, onProgres
     const report = solve(frequency);
     const point = {
       frequency,
+      diagnostic: report.kind === 'unavailable' ? report.message : undefined,
       values: spec.probes.map(probe => readAcProbe(report, probe)),
       transfer: voltageTransfer(readAcProbe(report, spec.input), readAcProbe(report, spec.output)),
     };

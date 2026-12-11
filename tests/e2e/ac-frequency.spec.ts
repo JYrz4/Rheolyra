@@ -37,6 +37,14 @@ test('plots a real filter, handles null references and cancels an obsolete worke
   });
   await expect(page.locator('#ac-sweep-status')).toHaveText('Barrido cancelado.');
   await expect(page.locator('#ac-sweep-output')).toBeEmpty();
+  await page.evaluate(() => {
+    document.querySelector<HTMLButtonElement>('#ac-run-sweep')!.click();
+    const field = document.querySelector<HTMLInputElement>('#ac-count')!;
+    field.value = '120';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(page.locator('#ac-sweep-status')).toContainText('Barrido cancelado al editar');
+  await expect(page.locator('#ac-sweep-output')).toBeEmpty();
 
   await page.click('#ac-run-sweep');
   await page.locator('#ac-frequency').fill('60');
@@ -45,8 +53,9 @@ test('plots a real filter, handles null references and cancels an obsolete worke
   await expect(page.locator('#ac-sweep-output')).toBeEmpty();
 });
 
-test('measures a populated 64-unknown circuit from worker start through presentation', async ({ page }) => {
-  const d = createEmptyDiagram('Escalera RC · 64 incógnitas');
+for (const [nodes, points] of [[63, 129], [127, 160]] as const) {
+test('measures a populated ' + (nodes + 1) + '-unknown circuit from worker start through presentation', async ({ page }) => {
+  const d = createEmptyDiagram('Escalera RC · ' + (nodes + 1) + ' incógnitas');
   d.acFrequencyHz = 50;
   const source = createComponent('ac_voltage_source', 80, 160, [], {rotation:90});
   const ground = createComponent('ground', 80, 280);
@@ -56,7 +65,7 @@ test('measures a populated 64-unknown circuit from worker start through presenta
     createWire([{x:80,y:200},{x:80,y:260}], ref(source.id,'b'), ref(ground.id,'gnd')),
     createWire([{x:80,y:120},{x:80,y:80},{x:160,y:80}], ref(source.id,'a')),
   ];
-  for (let i = 0; i < 63; i++) {
+  for (let i = 0; i < nodes; i++) {
     const x = 160 + i * 160;
     const c = createComponent('capacitor', x, 160, d.components, {rotation:90, value:1e-8});
     const g = createComponent('ground', x, 280, d.components);
@@ -65,7 +74,7 @@ test('measures a populated 64-unknown circuit from worker start through presenta
       createWire([{x,y:120},{x,y:80}], ref(c.id,'a')),
       createWire([{x,y:200},{x,y:260}], ref(c.id,'b'), ref(g.id,'gnd')),
     );
-    if (i < 62) {
+    if (i < nodes - 1) {
       const r = createComponent('resistor', x+80, 80, d.components);
       d.components.push(r);
       d.wires.push(
@@ -81,9 +90,21 @@ test('measures a populated 64-unknown circuit from worker start through presenta
   });
   await expect(page.locator('#project-name-in')).toHaveValue(d.name);
   await page.click('[data-rtab="frequency"]');
-  await page.locator('#ac-count').fill('129');
-  await page.click('#ac-run-sweep');
-  await expect(page.locator('#ac-sweep-status')).toContainText('ms hasta presentar', {timeout: 20000});
-  await expect(page.locator('#ac-sweep-output')).toContainText('129 puntos finitos');
-  console.info('AC benchmark 64/129:', await page.locator('#ac-sweep-status').textContent());
+  await page.locator('#ac-count').fill(String(points));
+  const frameWhileRunning = await page.evaluate(() => new Promise<boolean>(resolve => {
+    document.querySelector<HTMLButtonElement>('#ac-run-sweep')!.click();
+    requestAnimationFrame(() => resolve(!document.querySelector<HTMLButtonElement>('#ac-cancel-sweep')!.disabled));
+  }));
+  expect(frameWhileRunning).toBe(true);
+  await expect(page.locator('#ac-sweep-status')).toContainText('ms hasta presentar', {timeout: 30000});
+  const summary = page.locator('#ac-sweep-output p').filter({ hasText: 'Bode:' });
+  if (nodes === 127) {
+    await expect(summary).toContainText('149 puntos finitos');
+    await expect(summary).toContainText('11 no disponibles');
+    await expect(page.getByRole('list', {name:'Diagnósticos del barrido'})).toContainText('11 muestra(s): El circuito supera el límite de 128 incógnitas AC.');
+  } else {
+    await expect(summary).toContainText(points + ' puntos finitos');
+  }
+  console.info('AC benchmark ' + (nodes + 1) + '/' + points + ':', await page.locator('#ac-sweep-status').textContent());
 });
+}

@@ -5,6 +5,8 @@ import {
   validateSnapshotRecordSync, validateTrashRecordSync,
 } from './validator.ts';
 
+// The 1.4 family (development, RC and stable) uses this same namespace.
+// Keep the historical suffix so prerelease projects reopen without a copy or migration.
 export const DB_NAME = 'rheolyra_1_4_development';
 export const DB_VERSION = 4;
 export const STORE_PROJECTS = 'projects';
