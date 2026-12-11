@@ -185,13 +185,21 @@ export function renderToolsPanel(container: HTMLElement): void {
     try {
       const r = number('#ac-r');
       const result = solveSeriesAc(r, number('#ac-l'), number('#ac-c'), number('#ac-f'), number('#ac-v'));
+      if (result.sensitive) {
+        output.textContent = 'Sensibilidad alta cerca de la resonancia. Se omiten las cifras del experimento.';
+        return;
+      }
       const fmt = (value: number) => value.toPrecision(5);
-      output.textContent = 'XL = ' + fmt(result.xl) + ' Ω; XC = ' + fmt(result.xc) + ' Ω; Z = ' + fmt(r) + ' + j(' + fmt(result.x) + ') Ω; |Z| = ' + fmt(result.magnitude) + ' Ω. I = ' + fmt(result.current) + ' A RMS ∠ ' + fmt(result.phaseDeg) + '°. P = ' + fmt(result.active) + ' W; Q = ' + fmt(result.reactive) + ' var; S = ' + fmt(result.apparent) + ' VA; factor de potencia = ' + fmt(result.powerFactor) + '. ' + (result.resonanceHz === null ? 'Sin resonancia LC.' : 'Resonancia ideal: ' + fmt(result.resonanceHz) + ' Hz.') + (result.sensitive ? ' Aviso: la respuesta es muy sensible a pequeñas variaciones cerca de resonancia.' : '');
+      output.textContent = 'XL = ' + fmt(result.xl) + ' Ω; XC = ' + fmt(result.xc) + ' Ω; Z = ' + fmt(r) + ' + j(' + fmt(result.x) + ') Ω; |Z| = ' + fmt(result.magnitude) + ' Ω. I = ' + fmt(result.current) + ' A RMS ∠ ' + fmt(result.phaseDeg) + '°. P = ' + fmt(result.active) + ' W; Q = ' + fmt(result.reactive) + ' var; S = ' + fmt(result.apparent) + ' VA; factor de potencia = ' + fmt(result.powerFactor) + '. ' + (result.resonanceHz === null ? 'Sin resonancia LC.' : 'Resonancia ideal: ' + fmt(result.resonanceHz) + ' Hz.');
     } catch (error) {
       output.textContent = error instanceof Error ? error.message : 'No se pudo calcular.';
     }
   });
 
+
+  container.querySelectorAll('#ac-title ~ div input').forEach(field => field.addEventListener('input', () => {
+    container.querySelector('#ac-result')!.textContent = '';
+  }));
 
   // Wire up Resistor Color Code
   const updateColorCode = () => {
@@ -238,6 +246,7 @@ export function renderToolsPanel(container: HTMLElement): void {
       voltage: ['µV', 'mV', 'V', 'kV'],
       current: ['µA', 'mA', 'A'],
       power: ['mW', 'W', 'kW'],
+      capacitance: ['pF', 'nF', 'µF', 'F'], inductance: ['µH', 'mH', 'H'],
       dimensionless: [''],
     };
     out.innerHTML = prefsByKind[kind]

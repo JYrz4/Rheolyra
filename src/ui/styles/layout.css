@@ -235,6 +235,36 @@ kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--bo
   text-align: center;
 }
 
+#ac-settings:not([hidden]) {
+  display: grid;
+  gap: 6px;
+}
+
+.ac-table-scroll {
+  overflow-x: auto;
+}
+
+.ac-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.ac-table th,
+.ac-table td {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.ac-table td {
+  white-space: nowrap;
+}
+
+.tool-btn[hidden] {
+  display: none;
+}
+
 .tool-btn:hover {
   border-color: var(--accent-cyan);
   color: var(--text-primary);
@@ -327,6 +357,7 @@ kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--bo
 }
 
 .wire-preview {
+  pointer-events: none;
   fill: none;
   stroke: var(--accent-mint);
   stroke-width: 2;
@@ -334,6 +365,7 @@ kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--bo
 }
 
 .snap-indicator {
+  pointer-events: none;
   fill: rgba(52, 211, 153, 0.3);
   stroke: var(--accent-mint);
   stroke-width: 1.8;

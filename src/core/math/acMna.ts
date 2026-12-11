@@ -28,6 +28,10 @@ export interface AcResult {
     balancedCondition: number;
     parameterSensitivity: 'ordinary' | 'high';
     parameterRoundoffIndicator: number;
+    unresolvedVoltages: Set<number>;
+    unresolvedBranchVoltages: Set<string>;
+    unresolvedBranchCurrents: Set<string>;
+    powerRelativeUncertainty: Map<string, number>;
     relativeKcl: number;
     relativeVoltageResidual: number;
     relativePowerImbalance: number;
@@ -184,19 +188,69 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
   // First-order componentwise perturbation in the equation data, pushed through
   // the inverse of the balanced matrix. It uses branch contributions before
   // cancellation, so it remains informative for a one-node resonant tank.
-  const response = new Array<number>(size).fill(0);
-  solved.inverseColumns.forEach((column, j) => {
-    const weight = perturbation[j]! / solved.rows[j]!;
-    column.forEach((value, i) => { response[i]! += abs(value) * weight; });
+  const weights = perturbation.map((value, j) => value / solved.rows[j]!);
+  const inverseCoefficient = (column: AcComplex[], index: number | undefined) =>
+    index === undefined ? complex() : scale(column[index]!, 1 / solved.cols[index]!);
+  const relativeResponse = (a: number | undefined, b: number | undefined, value: AcComplex) => {
+    let bound = 0;
+    for (const [j, column] of solved.inverseColumns.entries()) {
+      bound += abs(sub(inverseCoefficient(column, a), inverseCoefficient(column, b))) * weights[j]!;
+    }
+    return { magnitude: abs(value), uncertainty: 8 * Number.EPSILON * bound };
+  };
+  let parameterRoundoffIndicator = 0;
+  const unresolvedVoltages = new Set<number>();
+  const unresolvedBranchVoltages = new Set<string>();
+  const unresolvedBranchCurrents = new Set<string>();
+  const powerRelativeUncertainty = new Map<string, number>();
+  const voltageScale = new Map<number, number>();
+  for (const { b } of stamped) {
+    const localScale = Math.max(abs(voltages.get(b.nodeA)!), abs(voltages.get(b.nodeB)!));
+    for (const node of [b.nodeA, b.nodeB]) {
+      if (node !== 0) voltageScale.set(node, Math.max(voltageScale.get(node) ?? 0, localScale));
+    }
+  }
+  const assess = (
+    { magnitude, uncertainty }: { magnitude: number; uncertainty: number }, scale: number, markUnresolved: () => void,
+  ) => {
+    const ratio = relative(uncertainty, magnitude);
+    // A differential at the local zero floor can be omitted independently.
+    // The local reference excludes other branches attached only to ground.
+    if (ratio > 1e-7 && magnitude <= 1e-9 * scale && uncertainty <= 1e-12 * scale) {
+      markUnresolved();
+      return 0;
+    }
+    return Number.isFinite(ratio) ? ratio : Infinity;
+  };
+  nodeIds.forEach((id, i) => {
+    const sensitivity = assess(relativeResponse(i, undefined, voltages.get(id)!), voltageScale.get(id) ?? 0,
+      () => unresolvedVoltages.add(id));
+    parameterRoundoffIndicator = Math.max(parameterRoundoffIndicator, sensitivity);
   });
-  const parameterRoundoffIndicator = 8 * Number.EPSILON * relative(
-    Math.max(...response), Math.max(...solved.x.map(abs)));
+  for (const [i, branch] of stamped.entries()) {
+    const { a, z, currentIndex, source, b } = branch;
+    const result = results[i]!;
+    const localVoltage = Math.max(voltageScale.get(b.nodeA) ?? 0, voltageScale.get(b.nodeB) ?? 0);
+    const localCurrent = Math.max(sumMagnitudes(nodeCurrents[a ?? -1] ?? []), sumMagnitudes(nodeCurrents[z ?? -1] ?? []));
+    const dropSensitivity = currentIndex === undefined
+      ? assess(relativeResponse(a, z, result.voltage), localVoltage, () => unresolvedBranchVoltages.add(b.id))
+      : Number.EPSILON;
+    const currentSensitivity = currentIndex === undefined ? branch.y ? dropSensitivity + Number.EPSILON : Number.EPSILON :
+      assess(relativeResponse(currentIndex, undefined, result.current), localCurrent, () => unresolvedBranchCurrents.add(b.id));
+    if (branch.y && unresolvedBranchVoltages.has(b.id)) unresolvedBranchCurrents.add(b.id);
+    if (!source && currentIndex !== undefined && unresolvedBranchCurrents.has(b.id)) unresolvedBranchVoltages.add(b.id);
+    // Relative perturbations in voltage and current also affect the complex power.
+    const powerSensitivity = dropSensitivity + currentSensitivity;
+    powerRelativeUncertainty.set(b.id, powerSensitivity);
+    parameterRoundoffIndicator = Math.max(parameterRoundoffIndicator, dropSensitivity, currentSensitivity, powerSensitivity);
+  }
   return {
     voltages, branches: results, totalPower,
     diagnostics: {
       balancedCondition: solved.conditionEstimate,
       parameterSensitivity: parameterRoundoffIndicator > 1e-7 ? 'high' : 'ordinary',
-      parameterRoundoffIndicator, relativeKcl, relativeVoltageResidual: voltageResidual, relativePowerImbalance,
+      parameterRoundoffIndicator, unresolvedVoltages, unresolvedBranchVoltages, unresolvedBranchCurrents,
+      powerRelativeUncertainty, relativeKcl, relativeVoltageResidual: voltageResidual, relativePowerImbalance,
     },
   };
 }

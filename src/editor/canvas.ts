@@ -64,6 +64,7 @@ export class CircuitCanvasController {
 
   private diagram: CircuitDiagram;
   private solution: MnaSolution | null = null;
+  private acMeters = new Map<string, { voltage?: number; current?: number }>();
   private readonly history = new DiagramHistory(100);
   private readonly callbacks: EditorCallbacks;
 
@@ -220,6 +221,13 @@ export class CircuitCanvasController {
 
   setSolution(solution: MnaSolution | null): void {
     this.solution = solution;
+    this.acMeters.clear();
+    this.render();
+  }
+
+  setAcMeters(meters: ReadonlyMap<string, { voltage?: number; current?: number }>): void {
+    this.solution = null;
+    this.acMeters = new Map(meters);
     this.render();
   }
 
@@ -338,7 +346,7 @@ export class CircuitCanvasController {
     this.updateViewBox();
   }
 
-  private commitMutation(mutator: (draft: CircuitDiagram) => void): boolean {
+  commitMutation(mutator: (draft: CircuitDiagram) => void): boolean {
     const next = cloneDiagram(this.diagram);
     mutator(next);
     return this.commitDiagram(next);
@@ -1096,8 +1104,9 @@ export class CircuitCanvasController {
       const br = branchMap.get(comp.id);
 
       const inner = renderComponentSymbolSvg(comp, this.diagram.standard, {
-        liveVoltage: br?.voltage,
-        liveCurrent: br?.current,
+        liveVoltage: this.acMeters.get(comp.id)?.voltage ?? br?.voltage,
+        liveCurrent: this.acMeters.get(comp.id)?.current ?? br?.current,
+        rms: this.acMeters.has(comp.id),
         livePower: br?.power,
       });
 

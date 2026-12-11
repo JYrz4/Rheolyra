@@ -91,5 +91,5 @@ export function solveAcLinear(matrix: AcComplex[][], rhs: AcComplex[]) {
       solution.some(z => !Number.isFinite(abs(z)))) {
     throw new Error('Precisión AC insuficiente: sistema equilibrado mal condicionado.');
   }
-  return { solution, conditionEstimate, x, rows, inverseColumns };
+  return { solution, conditionEstimate, rows, cols, inverseColumns };
 }

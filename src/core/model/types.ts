@@ -8,6 +8,10 @@ export type AnalysisDomain = 'dc_resistive' | 'ac_phasor' | 'transient';
 
 export type ComponentType =
   | 'resistor'
+  | 'capacitor'
+  | 'inductor'
+  | 'ac_voltage_source'
+  | 'ac_current_source'
   | 'voltage_source'
   | 'current_source'
   | 'switch'
@@ -56,6 +60,8 @@ export interface CircuitComponent {
   known?: KnownOverrides;
   /** Mark a parameter as an explicit unknown target in Exercise Mode */
   unknownTarget?: 'resistance' | 'voltage' | 'current' | 'power';
+  /** Source phase in degrees for sinusoidal sources. */
+  phaseDeg?: number;
   /** Future AC / transient extensibility metadata without active fake simulation */
   futureMeta?: {
     domain?: AnalysisDomain;
@@ -91,6 +97,8 @@ export interface CircuitDiagram {
   name: string;
   description?: string;
   standard: SymbolStandard;
+  /** Omitted on legacy DC projects. */
+  acFrequencyHz?: number;
   components: CircuitComponent[];
   wires: CircuitWire[];
   junctions: JunctionEntity[];

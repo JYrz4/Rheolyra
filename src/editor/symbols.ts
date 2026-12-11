@@ -17,7 +17,7 @@ function esc(str: string): string {
 export function renderComponentSymbolSvg(
   comp: CircuitComponent,
   standard: SymbolStandard,
-  options: { liveVoltage?: number; liveCurrent?: number; livePower?: number } = {},
+  options: { liveVoltage?: number; liveCurrent?: number; livePower?: number; rms?: boolean } = {},
 ): string {
   const flipped = Boolean(comp.polarityFlipped);
   const signLeft = flipped ? '−' : '+';
@@ -42,6 +42,21 @@ export function renderComponentSymbolSvg(
       }
       break;
     }
+    case 'capacitor':
+      body = '<path d="M-40 0H-6 M6 0H40 M-6 -12V12 M6 -12V12" class="sym-lead"/>';
+      break;
+    case 'inductor':
+      body = '<path d="M-40 0H-24 Q-18 -16 -12 0 Q-6 -16 0 0 Q6 -16 12 0 Q18 -16 24 0 H40" class="sym-lead" fill="none"/>';
+      break;
+    case 'ac_voltage_source':
+      body = `
+        <path d="M-40 0H-16 M16 0H40" class="sym-lead"/>
+        <circle cx="0" cy="0" r="16" class="sym-source-circle"/>
+        <path d="M-10 0Q-5 -12 0 0T10 0" class="sym-lead" fill="none"/>
+        <text x="-23" y="-12" class="sym-polarity">${signLeft}</text>
+        <text x="23" y="-12" class="sym-polarity">${signRight}</text>
+      `;
+      break;
     case 'voltage_source': {
       // Polarity markers on left (-40) and right (+40)
       const leftLong = !flipped;
@@ -56,6 +71,7 @@ export function renderComponentSymbolSvg(
       `;
       break;
     }
+    case 'ac_current_source':
     case 'current_source': {
       const arrowDir = flipped ? -1 : 1;
       body = `
@@ -117,6 +133,11 @@ export function renderComponentSymbolSvg(
   let valStr = '';
   if (comp.type === 'resistor') {
     valStr = comp.unknownTarget === 'resistance' ? '? Ω' : formatQuantity(comp.value, 'resistance').full;
+  } else if (comp.type === 'capacitor' || comp.type === 'inductor') {
+    valStr = formatQuantity(comp.value, comp.type === 'capacitor' ? 'capacitance' : 'inductance').full;
+  } else if (comp.type === 'ac_voltage_source' || comp.type === 'ac_current_source') {
+    valStr = formatQuantity(comp.value, comp.type === 'ac_voltage_source' ? 'voltage' : 'current').full +
+      ' RMS ∠ ' + ((comp.phaseDeg ?? 0) % 360).toPrecision(4) + '°';
   } else if (comp.type === 'voltage_source') {
     valStr = comp.unknownTarget === 'voltage' ? '? V' : formatQuantity(comp.value, 'voltage').full;
   } else if (comp.type === 'current_source') {
@@ -124,9 +145,9 @@ export function renderComponentSymbolSvg(
   } else if (comp.type === 'switch') {
     valStr = comp.closed === false ? 'Abierto' : 'Cerrado';
   } else if (comp.type === 'ammeter' && options.liveCurrent !== undefined) {
-    valStr = formatQuantity(options.liveCurrent, 'current').full;
+    valStr = formatQuantity(options.liveCurrent, 'current').full + (options.rms ? ' RMS' : '');
   } else if (comp.type === 'voltmeter' && options.liveVoltage !== undefined) {
-    valStr = formatQuantity(options.liveVoltage, 'voltage').full;
+    valStr = formatQuantity(options.liveVoltage, 'voltage').full + (options.rms ? ' RMS' : '');
   }
 
   // Place labels cleanly in local rotated frame, keeping horizontal orientation and avoiding symbol overlap

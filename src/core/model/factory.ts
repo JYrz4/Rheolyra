@@ -8,7 +8,7 @@ import type {
   RotationDeg,
 } from './types.ts';
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export function generateUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -21,6 +21,7 @@ export function generateUuid(): string {
 
 const DESIGNATOR_PREFIX: Record<ComponentType, string> = {
   resistor: 'R',
+  capacitor: 'C', inductor: 'L', ac_voltage_source: 'V', ac_current_source: 'I',
   voltage_source: 'V',
   current_source: 'I',
   switch: 'S',
@@ -31,6 +32,10 @@ const DESIGNATOR_PREFIX: Record<ComponentType, string> = {
 
 const DEFAULT_VALUES: Record<ComponentType, { value: number; unit: string }> = {
   resistor: { value: 100, unit: 'Ω' },
+  capacitor: { value: 1e-5, unit: 'µF' },
+  inductor: { value: 0.1, unit: 'mH' },
+  ac_voltage_source: { value: 12, unit: 'V' },
+  ac_current_source: { value: 0.01, unit: 'mA' },
   voltage_source: { value: 12, unit: 'V' },
   current_source: { value: 0.01, unit: 'mA' },
   switch: { value: 0, unit: '' },
@@ -70,6 +75,7 @@ export function createComponent(
     closed: type === 'switch' ? (overrides.closed ?? true) : overrides.closed,
     known: overrides.known,
     unknownTarget: overrides.unknownTarget,
+    phaseDeg: overrides.phaseDeg,
     futureMeta: overrides.futureMeta,
   };
 }

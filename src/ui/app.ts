@@ -1,13 +1,17 @@
 import { editorGeometryError, inspectEditorGeometry } from '../core/model/geometryBudget.ts';
+import { abs } from '../core/math/acLinear.ts';
+import { analyzeAcCircuit, type AcCircuitReport } from '../core/math/acCircuit.ts';
+import { AC_EXAMPLES, createAcExample, isAc, isAcOnly, isSinusoidalSource } from '../core/model/ac.ts';
+import { acCsv, acPanelHtml } from './panels/AcPanel.ts';
 import { PRODUCT_NAME } from '../branding.ts';
 import { generateResolution, type ResolutionMethodId, type ResolutionReport } from '../core/math/stepGenerator.ts';
 import { cloneDiagram, createEmptyDiagram, generateUuid } from '../core/model/factory.ts';
-import type { CircuitDiagram } from '../core/model/types.ts';
-import { formatQuantity, parseValueWithUnit } from '../core/units.ts';
+import type { CircuitComponent, CircuitDiagram } from '../core/model/types.ts';
+import { formatQuantity, parseNumericToken, parseValueWithUnit } from '../core/units.ts';
 import { exportPresentation, formatPresentedQuantity, loadPresentation, savePresentation } from '../core/presentation.ts';
 import { CircuitCanvasController, type EditorTool } from '../editor/canvas.ts';
 import { buildAcademicReportHtml, buildResultsCsv, downloadPngFromSvg, downloadSvgString, triggerDownload } from '../export/index.ts';
-import { MAX_NAME_LEN, validateDraftRecordSync } from '../persistence/validator.ts';
+import { assertBackupJsonDepth, MAX_BACKUP_JSON_BYTES, MAX_NAME_LEN, migrateDiagramPayload, validateDraftRecordSync } from '../persistence/validator.ts';
 import { OhmniaRepository, RevisionConflictError } from '../persistence/repository.ts';
 import type {
   ConflictInfo,
@@ -49,6 +53,7 @@ export class OhmniaLabApp {
 
   private diagram: CircuitDiagram;
   private report!: ResolutionReport;
+  private acReport: AcCircuitReport | null = null;
   private analysisFrame: number | null = null;
   private mode: WorkMode = 'lab';
   private rightTab: RightTab = 'steps';
@@ -202,8 +207,15 @@ export class OhmniaLabApp {
       this.analysisFrame = null;
       reuseSolution = false;
     }
+    if (isAc(this.diagram)) {
+      this.acReport = analyzeAcCircuit(this.diagram);
+      this.updateCanvasSolution();
+      return;
+    }
+    const previousWasAc = this.acReport !== null;
+    this.acReport = null;
     this.report = generateResolution(this.diagram, {
-      solution: reuseSolution ? this.report.mna : undefined,
+      solution: reuseSolution && !previousWasAc ? this.report.mna : undefined,
       method: this.method,
       theveninNodes: this.theveninNodes,
       presentation: this.presentation,
@@ -213,7 +225,40 @@ export class OhmniaLabApp {
       const nonZero = nodes.filter((n) => n.id !== 0);
       this.theveninNodes = [nonZero[nonZero.length - 1]?.id ?? nodes[0]!.id, 0];
     }
-    this.canvas?.setSolution(this.report.mna);
+    this.updateCanvasSolution();
+  }
+
+  private updateCanvasSolution(): void {
+    if (!this.acReport) {
+      this.canvas?.setSolution(this.report.mna);
+      return;
+    }
+    const analysis = this.acReport;
+    const readings = analysis.kind === 'ready' ? analysis.result.branches.map(row => [row.id, {
+      voltage: analysis.result.diagnostics.unresolvedBranchVoltages.has(row.id) ? undefined : abs(row.voltage),
+      current: analysis.result.diagnostics.unresolvedBranchCurrents.has(row.id) ? undefined : abs(row.current),
+    }] as const) : [];
+    this.canvas?.setAcMeters(new Map(readings));
+  }
+
+  private updateDomainControls(): void {
+    const ac = isAc(this.diagram);
+    const domain = this.root.querySelector<HTMLSelectElement>('#analysis-domain');
+    if (domain) domain.value = ac ? 'ac' : 'dc';
+    const frequency = this.root.querySelector<HTMLInputElement>('#ac-frequency');
+    if (frequency) frequency.value = String(this.diagram.acFrequencyHz ?? 50);
+    const scope = this.root.querySelector<HTMLElement>('#ac-settings');
+    if (scope) scope.hidden = !ac;
+    this.root.querySelectorAll<HTMLButtonElement>('[data-analysis]').forEach(button => {
+      button.hidden = button.dataset.analysis !== (ac ? 'ac' : 'dc');
+    });
+    this.root.querySelectorAll<HTMLButtonElement>('[data-mode="exam"],[data-mode="exercise"]').forEach(button => {
+      button.disabled = ac;
+      button.title = ac ? 'Disponible para circuitos DC' : '';
+    });
+    const diagnostic = this.root.querySelector('[data-rtab="diagnostics"]');
+    const count = this.acReport ? this.acReport.netlist.diagnostics.length + Number(this.acReport.kind === 'unavailable') : this.report.mna.diagnostics.length;
+    if (diagnostic) diagnostic.textContent = 'Diagnósticos (' + count + ')';
   }
 
   private bindGlobalShortcuts(): void {
@@ -426,8 +471,8 @@ export class OhmniaLabApp {
       return false;
     }
     if (mode !== undefined) {
-      this.mode = mode;
-      this.rightTab = mode === 'exam' ? 'mode_panel' : 'steps';
+      this.mode = isAc(diagram) && (mode === 'exam' || mode === 'exercise') ? 'lab' : mode;
+      this.rightTab = this.mode === 'exam' ? 'mode_panel' : 'steps';
     }
     this.cancelAutosaveTimer();
     this.editorSession = Symbol();
@@ -445,6 +490,7 @@ export class OhmniaLabApp {
     this.storageError = null;
     this.conflictInfo = null;
     this.selectedIds = [];
+    this.activeTool = 'select';
     this.examInputs = {};
     this.examRevealSolution = false;
     this.guidedVisibleSteps = 1;
@@ -608,6 +654,7 @@ export class OhmniaLabApp {
     this.root.querySelectorAll('[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextMode = btn.getAttribute('data-mode') as WorkMode;
+        if (isAc(this.diagram) && (nextMode === 'exam' || nextMode === 'exercise')) return;
         this.mode = nextMode;
         if (nextMode === 'library') {
           void this.repo.listDrafts().then((drafts) => {
@@ -685,13 +732,23 @@ export class OhmniaLabApp {
     });
     this.root.querySelector('#btn-export-csv')?.addEventListener('click', () => {
       if (this.analysisFrame !== null) { this.recompute(); this.renderHud(); this.renderRightSubpanel(); }
-      const csv = buildResultsCsv(this.report.mna, exportPresentation(this.presentation));
+      if (this.acReport?.kind === 'unavailable') {
+        const status = this.root.querySelector('#export-status');
+        if (status) status.textContent = this.acReport.message;
+        return;
+      }
+      const csv = this.acReport ? acCsv(this.acReport) : buildResultsCsv(this.report.mna, exportPresentation(this.presentation));
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       triggerDownload(blob, `${this.diagram.name || 'resultados'}.csv`);
     });
     this.root.querySelector('#btn-export-report')?.addEventListener('click', () => {
       if (this.analysisFrame !== null) { this.recompute(); this.renderHud(); this.renderRightSubpanel(); }
       const svg = this.canvas?.exportStandaloneSvg('light') ?? '';
+      if (this.acReport) {
+        openReportModal(this.root, '<h2>' + esc(this.diagram.name) + '</h2>' + svg +
+          acPanelHtml(this.acReport, 'steps') + (this.acReport.kind === 'ready' ? acPanelHtml(this.acReport, 'table') : ''));
+        return;
+      }
       const format = exportPresentation(this.presentation);
       const report = format === 'si-exact' ? generateResolution(this.diagram, { solution: this.report.mna, method: this.method, theveninNodes: this.theveninNodes, presentation: format }) : this.report;
       const html = buildAcademicReportHtml(this.diagram, report, svg, format);
@@ -768,14 +825,18 @@ export class OhmniaLabApp {
       return;
     }
 
-    const toolsList: Array<{ id: EditorTool; label: string; wide?: boolean }> = [
+    const toolsList: Array<{ id: EditorTool; label: string; wide?: boolean; domain?: 'ac' | 'dc' }> = [
       { id: 'select', label: 'Seleccionar (V)', wide: true },
       { id: 'wire', label: 'Cable ortogonal (W)', wide: true },
       { id: 'junction', label: 'Unión explícita (J)', wide: true },
       { id: 'pan', label: 'Mover lienzo', wide: true },
       { id: 'place_resistor', label: 'Resistencia' },
-      { id: 'place_voltage_source', label: 'Fuente V' },
-      { id: 'place_current_source', label: 'Fuente I' },
+      { id: 'place_voltage_source', label: 'Fuente V', domain: 'dc' },
+      { id: 'place_current_source', label: 'Fuente I', domain: 'dc' },
+      { id: 'place_ac_voltage_source', label: 'Fuente V ∿', domain: 'ac' },
+      { id: 'place_ac_current_source', label: 'Fuente I ∿', domain: 'ac' },
+      { id: 'place_capacitor', label: 'Condensador', domain: 'ac' },
+      { id: 'place_inductor', label: 'Inductor', domain: 'ac' },
       { id: 'place_switch', label: 'Interruptor' },
       { id: 'place_ground', label: 'Tierra' },
       { id: 'place_ammeter', label: 'Amperímetro' },
@@ -785,11 +846,27 @@ export class OhmniaLabApp {
     main.innerHTML = `
       <aside class="left-palette" aria-label="Paleta de componentes">
         <div class="palette-title">Herramientas y Componentes</div>
+        <label for="analysis-domain">Dominio del circuito</label>
+        <select class="input-ctrl" id="analysis-domain">
+          <option value="dc">DC · Continua</option>
+          <option value="ac">AC · Alterna</option>
+        </select>
+        <div id="ac-settings" hidden>
+          <label for="ac-frequency">Frecuencia común (Hz)</label>
+          <input class="input-ctrl" id="ac-frequency" inputmode="decimal" aria-describedby="ac-settings-error">
+          <label for="ac-example">Ejemplos AC</label>
+          <select class="input-ctrl" id="ac-example">
+            <option value="">Elegir circuito</option>
+            ${AC_EXAMPLES.map((example, i) => '<option value="' + i + '">' + esc(example) + '</option>').join('')}
+          </select>
+          <button class="btn" id="ac-load-example">Abrir ejemplo</button>
+        </div>
+        <div id="ac-settings-error" role="status"></div>
         <div class="tool-grid" id="tool-palette">
           ${toolsList
             .map(
               (t) =>
-                `<button class="tool-btn ${t.wide ? 'tool-btn-wide' : ''} ${this.activeTool === t.id ? 'is-active' : ''}" data-tool="${t.id}">${esc(t.label)}</button>`,
+                `<button class="tool-btn ${t.wide ? 'tool-btn-wide' : ''} ${this.activeTool === t.id ? 'is-active' : ''}" data-tool="${t.id}" ${t.domain ? 'data-analysis="' + t.domain + '" hidden' : ''}>${esc(t.label)}</button>`,
             )
             .join('')}
         </div>
@@ -798,6 +875,9 @@ export class OhmniaLabApp {
         <button class="btn" id="btn-new-empty">Nuevo circuito vacío</button>
         <button class="btn" id="btn-snapshot">Crear instantánea</button>
         <button class="btn" id="btn-export-json">Exportar JSON</button>
+        <button class="btn" id="btn-import-json">Importar JSON</button>
+        <input type="file" id="project-json-file" accept=".json,application/json" hidden aria-label="Archivo de proyecto JSON">
+        <div id="project-json-status" role="status"></div>
       </aside>
 
       <section class="center-pane">
@@ -837,7 +917,7 @@ export class OhmniaLabApp {
               ? `<button class="mode-btn ${this.rightTab === 'mode_panel' ? 'is-active' : ''}" data-rtab="mode_panel">${this.mode === 'exam' ? 'Modo Examen' : 'Inverso / Ejercicio'}</button>`
               : ''
           }
-          <button class="mode-btn ${this.rightTab === 'diagnostics' ? 'is-active' : ''}" data-rtab="diagnostics">Diagnósticos (${this.report.mna.diagnostics.length})</button>
+          <button class="mode-btn ${this.rightTab === 'diagnostics' ? 'is-active' : ''}" data-rtab="diagnostics">Diagnósticos</button>
         </div>
         <div class="subpanel-body" id="right-subpanel"></div>
       </section>
@@ -850,6 +930,10 @@ export class OhmniaLabApp {
         this.diagram = cloneDiagram(nextDiag);
         this.schedulePersistence();
         this.updateAnalysisAfterEdit();
+        if (this.activeTool.startsWith('place_')) {
+          const tool = main.querySelector<HTMLButtonElement>('[data-tool="' + this.activeTool + '"]');
+          if (tool?.hidden) this.canvas?.setTool('select');
+        }
         this.renderInspector();
       },
       onSelectionChange: (ids) => {
@@ -869,7 +953,39 @@ export class OhmniaLabApp {
         if (zr) zr.textContent = `${pct}%`;
       },
     });
-    this.canvas.setSolution(this.report.mna);
+    this.updateCanvasSolution();
+    this.updateDomainControls();
+    main.querySelector('#analysis-domain')?.addEventListener('change', (event) => {
+      const field = event.target as HTMLSelectElement;
+      const toAc = field.value === 'ac';
+      const error = main.querySelector('#ac-settings-error')!;
+      if (!toAc && this.diagram.components.some(component => isAcOnly(component.type))) {
+        field.value = 'ac';
+        error.textContent = 'Retira los componentes exclusivos de AC antes de volver a DC.';
+        return;
+      }
+      error.textContent = '';
+      this.canvas?.commitMutation(diagram => {
+        if (toAc) diagram.acFrequencyHz = 50;
+        else delete diagram.acFrequencyHz;
+      });
+    });
+    main.querySelector('#ac-frequency')?.addEventListener('change', (event) => {
+      const field = event.target as HTMLInputElement;
+      const value = parseNumericToken(field.value);
+      const error = main.querySelector('#ac-settings-error')!;
+      if (value === null || value <= 0 || !Number.isFinite(2 * Math.PI * value)) {
+        field.value = String(this.diagram.acFrequencyHz ?? 50);
+        error.textContent = 'Introduce una frecuencia positiva en Hz.';
+        return;
+      }
+      error.textContent = '';
+      this.canvas?.commitMutation(diagram => { diagram.acFrequencyHz = value; });
+    });
+    main.querySelector('#ac-load-example')?.addEventListener('click', () => {
+      const field = main.querySelector<HTMLSelectElement>('#ac-example');
+      if (field?.value) void this.switchDiagramSafely(createAcExample(Number(field.value)), 0, 'clean', undefined, undefined, 'lab');
+    });
     if (this.diagram.components.length > 0) {
       this.canvas.fitToView();
     }
@@ -886,6 +1002,28 @@ export class OhmniaLabApp {
     });
     main.querySelector('#btn-snapshot')?.addEventListener('click', async () => {
       await this.saveNow({ snapshotLabel: `Instantánea ${new Date().toLocaleTimeString('es-ES')}` });
+    });
+    const projectFile = main.querySelector<HTMLInputElement>('#project-json-file')!;
+    main.querySelector('#btn-import-json')?.addEventListener('click', () => projectFile.click());
+    projectFile.addEventListener('change', async () => {
+      const file = projectFile.files?.[0];
+      projectFile.value = '';
+      if (!file) return;
+      const session = this.editorSession;
+      const status = main.querySelector('#project-json-status')!;
+      try {
+        if (file.size > MAX_BACKUP_JSON_BYTES) throw new Error('El proyecto supera el tamaño permitido.');
+        const text = await file.text();
+        assertBackupJsonDepth(text);
+        const diagram = migrateDiagramPayload(JSON.parse(text));
+        if (session !== this.editorSession || !status.isConnected) return;
+        // An imported standalone project is a copy, never an update to an existing record.
+        diagram.id = generateUuid();
+        diagram.revision = 0;
+        await this.switchDiagramSafely(diagram, 0, 'clean', undefined, undefined, 'lab');
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : 'Proyecto JSON inválido.';
+      }
     });
     main.querySelector('#btn-export-json')?.addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(this.diagram, null, 2)], { type: 'application/json' });
@@ -939,12 +1077,20 @@ export class OhmniaLabApp {
 
   private renderHud(): void {
     if (this.analysisFrame !== null) {
+      const domain = this.root.querySelector<HTMLSelectElement>('#analysis-domain');
+      if (domain) domain.value = isAc(this.diagram) ? 'ac' : 'dc';
       const hud = this.root.querySelector('#hud-strip');
       if (hud) hud.textContent = 'Calculando circuito…';
       return;
     }
     const hud = this.root.querySelector('#hud-strip');
     if (!hud) return;
+    this.updateDomainControls();
+    if (this.acReport) {
+      hud.textContent = 'AC · ' + this.acReport.frequency.toPrecision(6) + ' Hz · ' +
+        (this.acReport.kind === 'ready' ? 'Régimen permanente · cierre eléctrico OK' : this.acReport.message);
+      return;
+    }
     const mna = this.report.mna;
 
     if (!mna.ok) {
@@ -997,9 +1143,17 @@ export class OhmniaLabApp {
       return;
     }
 
-    const hasNumericVal = comp.type === 'resistor' || comp.type === 'voltage_source' || comp.type === 'current_source';
-    const kind = comp.type === 'resistor' ? 'resistance' : comp.type === 'voltage_source' ? 'voltage' : 'current';
+    const sinusoidal = isSinusoidalSource(comp.type);
+    const passive = comp.type === 'resistor' || comp.type === 'capacitor' || comp.type === 'inductor';
+    const hasNumericVal = passive || sinusoidal || comp.type === 'voltage_source' || comp.type === 'current_source';
+    const kind = comp.type === 'resistor' ? 'resistance' : comp.type === 'capacitor' ? 'capacitance' :
+      comp.type === 'inductor' ? 'inductance' :
+      comp.type === 'voltage_source' || comp.type === 'ac_voltage_source' ? 'voltage' : 'current';
     const displayVal = hasNumericVal ? formatQuantity(comp.value, kind).full : '';
+    const edit = (change: (component: CircuitComponent) => void) => this.canvas?.commitMutation(diagram => {
+      const component = diagram.components.find(item => item.id === comp.id);
+      if (component) change(component);
+    });
 
     bar.innerHTML = `
       <div class="inspector-grid">
@@ -1011,7 +1165,7 @@ export class OhmniaLabApp {
           hasNumericVal
             ? `
           <div class="field-group">
-            <label for="insp-val">Valor y unidad (ej. 1,5 kΩ)</label>
+            <label for="insp-val">${sinusoidal ? 'Magnitud RMS y unidad' : 'Valor y unidad'}</label>
             <input class="input-ctrl" id="insp-val" value="${esc(displayVal)}" aria-describedby="insp-err"/>
           </div>`
             : comp.type === 'switch'
@@ -1026,6 +1180,7 @@ export class OhmniaLabApp {
               : `<div class="field-group"><label>Tipo</label><div style="font-size:12px;padding:4px 0">${esc(comp.type)}</div></div>`
         }
         <div class="field-group">
+          ${sinusoidal ? '<label for="insp-phase">Fase (°)</label><input class="input-ctrl" id="insp-phase" inputmode="decimal" value="' + (comp.phaseDeg ?? 0) + '">' : ''}
           <label>Acciones</label>
           <div style="display:flex;gap:4px">
             <button class="btn" id="insp-rot">Rotar</button>
@@ -1039,8 +1194,7 @@ export class OhmniaLabApp {
     bar.querySelector('#insp-desig')?.addEventListener('change', (ev) => {
       const nextName = (ev.target as HTMLInputElement).value.trim();
       if (!nextName) return;
-      comp.designator = nextName;
-      this.syncEditAndRecompute();
+      edit(component => { component.designator = nextName; });
     });
 
     bar.querySelector('#insp-val')?.addEventListener('change', (ev) => {
@@ -1051,19 +1205,28 @@ export class OhmniaLabApp {
         errEl.textContent = parsed.error;
         return;
       }
-      if (comp.type === 'resistor' && parsed.value <= 0) {
-        errEl.textContent = 'La resistencia debe ser mayor que 0 Ω.';
+      if ((passive && parsed.value <= 0) || (sinusoidal && parsed.value < 0)) {
+        errEl.textContent = passive ? 'El valor debe ser mayor que cero.' : 'La magnitud RMS no puede ser negativa.';
         return;
       }
       errEl.textContent = '';
-      comp.value = parsed.value;
-      comp.displayUnit = parsed.unitSymbol;
-      this.syncEditAndRecompute();
+      edit(component => {
+        component.value = parsed.value;
+        component.displayUnit = parsed.unitSymbol;
+      });
+    });
+
+    bar.querySelector('#insp-phase')?.addEventListener('change', (ev) => {
+      const value = parseNumericToken((ev.target as HTMLInputElement).value);
+      if (value === null) {
+        bar.querySelector('#insp-err')!.textContent = 'Introduce una fase finita en grados.';
+        return;
+      }
+      edit(component => { component.phaseDeg = value % 360; });
     });
 
     bar.querySelector('#insp-switch')?.addEventListener('change', (ev) => {
-      comp.closed = (ev.target as HTMLSelectElement).value === 'closed';
-      this.syncEditAndRecompute();
+      edit(component => { component.closed = (ev.target as HTMLSelectElement).value === 'closed'; });
     });
 
     bar.querySelector('#insp-rot')?.addEventListener('click', () => this.canvas?.rotateSelected());
@@ -1084,6 +1247,7 @@ export class OhmniaLabApp {
       return;
     }
     if (this.analysisFrame !== null) window.cancelAnimationFrame(this.analysisFrame);
+    if (isAc(this.diagram)) this.canvas?.setAcMeters(new Map());
     const session = this.editorSession;
     this.analysisFrame = window.requestAnimationFrame(() => {
       this.analysisFrame = null;
@@ -1104,6 +1268,11 @@ export class OhmniaLabApp {
     }
     const body = this.root.querySelector('#right-subpanel') as HTMLElement | null;
     if (!body) return;
+
+    if (this.acReport) {
+      body.innerHTML = acPanelHtml(this.acReport, this.rightTab);
+      return;
+    }
 
     if (this.rightTab === 'steps') {
       renderStepsPanel(
