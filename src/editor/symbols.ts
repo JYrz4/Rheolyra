@@ -154,6 +154,11 @@ export function renderComponentSymbolSvg(
   const isVertical = comp.rotation === 90 || comp.rotation === 270;
   const labelY = isVertical ? -26 : -22;
   const subLabelY = isVertical ? 32 : 26;
+  const valueAnchor = isVertical && (comp.type === 'ac_voltage_source' || comp.type === 'ac_current_source')
+    ? ' style="text-anchor:' + (comp.rotation === 90 ? 'end' : 'start') + '"' : '';
+  const valueParts = valueAnchor ? valStr.split(' ∠ ') : [];
+  const valueText = valueParts.length === 2 ? '<tspan x="0" dy="-3">' + esc(valueParts[0]!) + '</tspan>' +
+    '<tspan x="0" dy="12">∠ ' + esc(valueParts[1]!) + '</tspan>' : esc(valStr);
   const labelGroup =
     comp.type === 'ground'
       ? `<g transform="translate(0,25) ${comp.rotation !== 0 ? `rotate(${-comp.rotation})` : ''}"><text x="0" y="0" class="sym-designator">${esc(comp.designator)}</text></g>`
@@ -163,7 +168,7 @@ export function renderComponentSymbolSvg(
          ${
            valStr
              ? `<g transform="translate(0,${subLabelY}) ${comp.rotation !== 0 ? `rotate(${-comp.rotation})` : ''}">
-                  <text x="0" y="0" class="sym-value">${esc(valStr)}</text>
+                  <text x="0" y="0" class="sym-value"${valueAnchor}>${valueText}</text>
                 </g>`
              : ''
          }`;

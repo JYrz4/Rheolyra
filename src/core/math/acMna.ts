@@ -69,6 +69,41 @@ function checkTopology(branches: readonly AcBranch[], nodes: number[]) {
   }
 }
 
+/** In an unexcited passive leaf, KCL imposes I = 0 and hence Vleaf = Vneighbour.
+ * Eliminate those equations structurally instead of recreating zero as the difference
+ * of two independently rounded potentials. Keep sources and loops in the solve.
+ */
+function passiveLeafAliases(branches: readonly AcBranch[], nodes: Set<number>): Map<number, number> {
+  const edges = new Map([...nodes].map(node => [node, new Set<AcBranch>()]));
+  for (const branch of branches) {
+    edges.get(branch.nodeA)!.add(branch);
+    edges.get(branch.nodeB)!.add(branch);
+  }
+  const parents = new Map<number, number>();
+  const queue = [...nodes];
+  for (let i = 0; i < queue.length; i++) {
+    const node = queue[i]!;
+    const incident = edges.get(node)!;
+    if (node === 0 || incident.size !== 1) continue;
+    const branch = incident.values().next().value!;
+    if (!isPassive(branch) || branch.nodeA === branch.nodeB) continue;
+    const neighbour = branch.nodeA === node ? branch.nodeB : branch.nodeA;
+    parents.set(node, neighbour);
+    incident.clear();
+    edges.get(neighbour)!.delete(branch);
+    queue.push(neighbour);
+  }
+  // An entirely passive tree has a well-defined all-zero solution. Keep one
+  // equation to preserve the existing no-unknowns behaviour for other inputs.
+  if (parents.size === nodes.size - 1) return new Map();
+  for (const [node, parent] of parents) {
+    let root = parent;
+    while (parents.has(root)) root = parents.get(root)!;
+    parents.set(node, root);
+  }
+  return parents;
+}
+
 /** Linear RMS phasors at one positive frequency. Node 0 is reference; currents point A to B. */
 export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): AcResult {
   const omega = 2 * Math.PI * frequencyHz;
@@ -88,13 +123,16 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
     nodes.add(b.nodeA);
     nodes.add(b.nodeB);
   }
-  const nodeIds = [...nodes].filter(id => id !== 0).sort((a, b) => a - b);
-  const index = new Map(nodeIds.map((id, i) => [id, i]));
-  if (nodeIds.length > 128) throw new Error('El circuito supera el límite del sistema AC.');
+  if (nodes.size - 1 > 128) throw new Error('El circuito supera el límite del sistema AC.');
   checkTopology(branches, [...nodes]);
+  const aliases = passiveLeafAliases(branches, nodes);
+  const nodeIds = [...nodes].filter(id => id !== 0 && !aliases.has(id)).sort((a, b) => a - b);
+  const index = new Map(nodeIds.map((id, i) => [id, i]));
 
   const minima = new Map<number, number>();
-  const elements = branches.map(b => {
+  const elements = branches.map(branch => {
+    const b = { ...branch, nodeA: aliases.get(branch.nodeA) ?? branch.nodeA,
+      nodeB: aliases.get(branch.nodeB) ?? branch.nodeB };
     const a = index.get(b.nodeA), z = index.get(b.nodeB);
     if (!isPassive(b)) return { b, a, z, source: phasor(b) };
     const value = b.type === 'resistor' ? 1 / b.value :
@@ -247,6 +285,11 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
     const powerSensitivity = dropSensitivity + currentSensitivity;
     powerRelativeUncertainty.set(b.id, powerSensitivity);
     parameterRoundoffIndicator = Math.max(parameterRoundoffIndicator, dropSensitivity, currentSensitivity, powerSensitivity);
+  }
+  for (const [node, reference] of aliases) {
+    voltages.set(node, voltages.get(reference)!);
+    voltageUncertainty.set(node, voltageUncertainty.get(reference)!);
+    if (unresolvedVoltages.has(reference)) unresolvedVoltages.add(node);
   }
   return {
     voltages, branches: results, totalPower,

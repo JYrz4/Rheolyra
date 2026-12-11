@@ -40,7 +40,8 @@ export function readAcProbe(report: AcCircuitReport, probe: AcProbe): AcComplex 
   const { positive, negative } = probe;
   const va = result.voltages.get(positive), vb = result.voltages.get(negative);
   if (!va || !vb) return null;
-  if (positive === negative) return complex();
+  // Contracted passive leaves share the exact potential of their reference node.
+  if (positive === negative || va === vb) return complex();
   const flags = result.diagnostics;
   if (flags.unresolvedVoltages.has(positive) || flags.unresolvedVoltages.has(negative)) return null;
   const value = sub(va, vb);

@@ -5,6 +5,7 @@
 - Añade análisis AC sinusoidal en el editor con condensadores, inductores, fuentes de tensión y corriente, instrumentos ideales y procedimientos de resolución.
 - Incorpora fasores RMS, barridos cancelables, Bode con referencias diferenciales y ejemplos RC, RL y RLC. El análisis omite magnitudes no fiables y explica los huecos del barrido.
 - Separa la biblioteca 1.4 de la estable 1.3.1. Conserva la biblioteca de desarrollo 1.4 en el mismo perfil y origen. Documenta importación explícita, copia previa y retorno.
+- Evita falsos rechazos de KCL eliminando las incógnitas de las hojas pasivas sin excitación, cuya corriente es exactamente cero.
 - Comprueba en navegador las compilaciones de 1.3.1, 1.4.0-dev.1 y 1.4.0-rc.1 sobre un mismo origen y valida el Worker con el servidor de producción.
 
 ## Cambio de identidad — Rheolyra 1.3.1

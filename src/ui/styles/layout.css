@@ -773,7 +773,18 @@ kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--bo
   }
 }
 
-.dev-version { color: var(--text-muted); font: 10px var(--font-mono); }
+.dev-version { color: var(--text-muted); font: 10px var(--font-mono); white-space: nowrap; }
+
+@media (max-width: 560px) {
+  .brand-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    width: 100%;
+    gap: 5px 8px;
+  }
+  .brand-group .project-name-input { min-width: 0; width: 100%; }
+  .brand-group .save-pill { white-space: nowrap; }
+}
 .mode-btn[hidden] { display: none; }
 .ac-reference { font-size: 11px; margin: 4px 0 0; color: var(--text-secondary); }
 .ac-control-grid, .ac-phasors { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
