@@ -1,4 +1,4 @@
-import { abs, add, complex, complexSum, mul, scale, solveAcLinear, sub } from './acLinear.ts';
+import { abs, complex, complexSum, mul, scale, solveAcLinear, sub } from './acLinear.ts';
 
 export interface AcComplex { re: number; im: number }
 export interface AcBranch {
