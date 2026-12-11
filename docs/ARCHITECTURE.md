@@ -15,7 +15,7 @@
 
 ## Persistencia y copias
 
-La base `ohmnia_lab_db` usa esquema IndexedDB 4. Las revisiones tienen un número para el usuario y una identidad opaca para la precondición de guardado. Un reemplazo, restauración o guardado asigna una identidad nueva. El guardado comprueba dicha identidad en la misma transacción de escritura.
+La familia 1.4 conserva su propia base IndexedDB de versión 4. La edición 1.3.1 mantiene `ohmnia_lab_db`. Se intercambian datos mediante [copias explícitas](AC-EXPERIMENTAL.md#convivencia-y-recuperación). Las revisiones tienen un número para el usuario y una identidad opaca para la precondición de guardado. Un reemplazo, restauración o guardado asigna una identidad nueva. El guardado comprueba dicha identidad en la misma transacción de escritura.
 
 Cada borrador se vincula a proyecto, pestaña, escritor, generación, versión de borrador y contenido. Las escrituras comparan versiones en la transacción. La adopción sólo elimina la versión exacta incorporada. Una edición histórica se protege de forma independiente hasta que el usuario crea una nueva revisión. `BroadcastChannel` avisa a las pestañas de cambios y `sessionStorage` ofrece recuperación auxiliar durante la sesión. La confirmación visible espera a `oncomplete` de IndexedDB. La UI serializa guardados e instantáneas por sesión y toma la revisión base al comenzar cada guardado. Cambiar de proyecto espera los guardados pendientes y la protección del último borrador.
 
@@ -29,7 +29,7 @@ La suma SHA-256 de una copia plana detecta daños accidentales. Los sobres nuevo
 
 El comando `npm run start` verifica la compilación y adquiere un bloqueo durante la preparación. El servidor escucha en el puerto solicitado cuando lo adquiere su propio proceso. El puerto ocupado se rechaza sin reconocer servicios a partir de sus respuestas HTTP.
 
-El dominio habilitado es corriente continua lineal. Los tipos reservados para otros dominios no amplían la simulación disponible.
+El editor admite corriente continua lineal y corriente alterna sinusoidal en régimen permanente. El Worker prepara la topología una vez por barrido y aplica el mismo diagnóstico que el editor a cada frecuencia. El análisis temporal y los dispositivos no lineales siguen fuera de alcance.
 
 ## Ayuda y presentación de procedimientos
 

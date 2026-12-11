@@ -4,9 +4,9 @@
  * Rounding is performed strictly at presentation time.
  */
 
-export type QuantityKind = 'resistance' | 'voltage' | 'current' | 'power' | 'dimensionless';
+export type QuantityKind = 'resistance' | 'voltage' | 'current' | 'power' | 'capacitance' | 'inductance' | 'dimensionless';
 
-export type DisplayUnitPreference = 'auto' | 'base' | `${'' | 'n' | 'µ' | 'm' | 'k' | 'M' | 'G'}${'Ω' | 'V' | 'A' | 'W'}`;
+export type DisplayUnitPreference = 'auto' | 'base' | `${'' | 'p' | 'n' | 'µ' | 'm' | 'k' | 'M' | 'G'}${'Ω' | 'V' | 'A' | 'W' | 'F' | 'H'}`;
 
 export interface UnitDefinition {
   symbol: string;
@@ -16,6 +16,7 @@ export interface UnitDefinition {
 
 const PREFIX_FACTORS: Record<string, number> = {
   '': 1,
+  'p': 1e-12,
   'n': 1e-9,
   'µ': 1e-6,
   'u': 1e-6,
@@ -32,6 +33,7 @@ const BASE_SYMBOL: Record<QuantityKind, string> = {
   voltage: 'V',
   current: 'A',
   power: 'W',
+  capacitance: 'F', inductance: 'H',
   dimensionless: '',
 };
 
@@ -42,6 +44,7 @@ function optionsFor(kind: Exclude<QuantityKind, 'dimensionless'>): ReadonlyArray
 export const UNIT_OPTIONS: Record<QuantityKind, ReadonlyArray<{ label: string; factor: number }>> = {
   resistance: optionsFor('resistance'), voltage: optionsFor('voltage'),
   current: optionsFor('current'), power: optionsFor('power'),
+  capacitance: [{ label: 'pF', factor: 1e-12 }, ...optionsFor('capacitance')], inductance: optionsFor('inductance'),
   dimensionless: [{ label: '', factor: 1 }],
 };
 
@@ -260,7 +263,7 @@ export function chooseAutoUnit(value: number, kind: QuantityKind): { symbol: str
   const abs = Math.abs(value);
   if (abs === 0) return { symbol: base, factor: 1 };
 
-  const legacyRange = { resistance: [1e-3, 1e6], voltage: [1e-6, 1e3], current: [1e-6, 1], power: [1e-3, 1e3] } as const;
+  const legacyRange = { resistance: [1e-3, 1e6], voltage: [1e-6, 1e3], current: [1e-6, 1], power: [1e-3, 1e3], capacitance: [1e-12, 1], inductance: [1e-9, 1e3] } as const;
   const [min, max] = legacyRange[kind];
   const table = UNIT_OPTIONS[kind].filter((u) => u.factor >= min && u.factor <= max);
   // Choose largest unit whose scaled value >= 1 (or smallest if all < 1)

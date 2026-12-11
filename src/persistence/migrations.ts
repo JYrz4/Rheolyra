@@ -5,7 +5,9 @@ import {
   validateSnapshotRecordSync, validateTrashRecordSync,
 } from './validator.ts';
 
-export const DB_NAME = 'ohmnia_lab_db';
+// The 1.4 family (development, RC and stable) uses this same namespace.
+// Keep the historical suffix so prerelease projects reopen without a copy or migration.
+export const DB_NAME = 'rheolyra_1_4_development';
 export const DB_VERSION = 4;
 export const STORE_PROJECTS = 'projects';
 export const STORE_DRAFTS_LEGACY = 'drafts';
