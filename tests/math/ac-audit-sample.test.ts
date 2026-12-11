@@ -1,63 +1,60 @@
 import { expect, it } from 'vitest';
-import { solveAcMna, type AcBranch } from '../../src/core/math/acMna.ts';
+import { solveAcMna, type AcBranch, type AcComplex } from '../../src/core/math/acMna.ts';
 import networks from './fixtures/ac-audit-sample.json';
 
-it.each([6, 12])('checks ordinary AC results against sampled E9 networks (%i decades)', decades => {
-  let ordinary = 0, warned = 0, refused = 0, maxError = 0, maxLocalError = 0;
-  const refusalReasons: Record<string, number> = {};
+const retainedRefusals = new Map([['12/70', 'N13'], ['12/80', 'N4'], ['12/100', 'N7']]);
+const recovered = new Set(['6/0', '6/60', '6/80', '6/140', '12/90']);
+const tolerance = 1e-6;
+const magnitude = (z: AcComplex) => Math.hypot(z.re, z.im);
+function relativeError(value: AcComplex, [re = 0, im = 0]: number[]) {
+  const scale = Math.hypot(re, im);
+  const error = Math.hypot(value.re - re, value.im - im);
+  return scale === 0 && error === 0 ? 0 : error / scale;
+}
+
+it.each([6, 12])('preserves every accepted E9 case and checks the Decimal oracle (%i decades)', decades => {
+  let presentable = 0;
   for (const network of networks.filter(item => item.decades === decades)) {
+    const id = network.decades + '/' + network.index;
     let result: ReturnType<typeof solveAcMna>;
     try {
       result = solveAcMna(network.branches as AcBranch[], network.frequency);
     } catch (error) {
+      const expected = retainedRefusals.get(id);
       const reason = error instanceof Error ? error.message : String(error);
-      if (!/Precisión AC insuficiente|límite del sistema AC/.test(reason)) throw error;
-      refusalReasons[reason] = (refusalReasons[reason] ?? 0) + 1;
-      refused++;
+      if (!expected || !reason.includes('KCL en ' + expected + ' (')) throw new Error(id + ': ' + reason);
+      console.info('E9 case', JSON.stringify({ id, status: 'refused', reason }));
       continue;
     }
-    if (result.diagnostics.parameterSensitivity === 'high') {
-      warned++;
-      continue;
+    expect(result.diagnostics.parameterSensitivity, id).toBe('ordinary');
+    if (id === '12/120') {
+      expect(result.diagnostics.unresolvedBranchVoltages.has('x3')).toBe(true);
+      expect(result.diagnostics.unresolvedBranchCurrents.has('x3')).toBe(true);
+      expect(magnitude(result.branches.find(branch => branch.id === 'x3')!.current)).toBeGreaterThan(0);
     }
-    ordinary++;
-    const scale = Math.max(...network.voltages.map(([re, im]) => Math.hypot(re!, im!)));
-    let normError = 0;
-    for (const [i, [re, im]] of network.voltages.entries()) {
-      if (result.diagnostics.unresolvedVoltages.has(i + 1)) continue;
-      const value = result.voltages.get(i + 1)!;
-      const error = Math.hypot(value.re - re!, value.im - im!);
-      normError = Math.max(normError, error / scale);
-      if (Math.hypot(re!, im!) > 0) maxLocalError = Math.max(maxLocalError, error / Math.hypot(re!, im!));
+    presentable++;
+    const errors = { voltage: 0, current: 0, power: 0 };
+    let omitted = 0;
+    for (const [i, voltage] of network.voltages.entries()) {
+      if (result.diagnostics.unresolvedVoltages.has(i + 1)) { omitted++; continue; }
+      errors.voltage = Math.max(errors.voltage, relativeError(result.voltages.get(i + 1)!, voltage));
     }
-    maxError = Math.max(maxError, normError);
+    const refs = new Map(network.branchResults.map(branch => [branch.id, branch]));
+    for (const branch of result.branches) {
+      const ref = refs.get(branch.id)!;
+      const vMasked = result.diagnostics.unresolvedBranchVoltages.has(branch.id);
+      const iMasked = result.diagnostics.unresolvedBranchCurrents.has(branch.id);
+      if (ref.structuralZero) {
+        expect([magnitude(branch.voltage), magnitude(branch.current), magnitude(branch.power)], id + '/' + branch.id).toEqual([0, 0, 0]);
+        continue;
+      }
+      if (!vMasked) errors.voltage = Math.max(errors.voltage, relativeError(branch.voltage, ref.voltage));
+      if (!iMasked) errors.current = Math.max(errors.current, relativeError(branch.current, ref.current));
+      if (!vMasked && !iMasked) errors.power = Math.max(errors.power, relativeError(branch.power, ref.power));
+      if (vMasked || iMasked) omitted++;
+    }
+    console.info('E9 case', JSON.stringify({ id, status: recovered.has(id) ? 'recovered' : 'presentable', errors, omitted }));
+    for (const [quantity, error] of Object.entries(errors)) expect(error, id + ' ' + quantity).toBeLessThan(tolerance);
   }
-  console.info('E9 sample', JSON.stringify({ decades, ordinary, warned, refused, maxError, maxLocalError, refusalReasons }));
-  expect(ordinary).toBeGreaterThan(0);
-  expect(maxError).toBeLessThan(1e-6);
-  expect(maxLocalError).toBeLessThan(1e-6);
-});
-
-it('resolves passive tails at the exact potential of their connected node', () => {
-  const branches: AcBranch[] = [
-    {id:'v',type:'voltage_source',nodeA:1,nodeB:0,value:1,phaseDeg:30},
-    {id:'load',type:'resistor',nodeA:1,nodeB:0,value:47},
-    {id:'stub-r',type:'resistor',nodeA:1,nodeB:2,value:173},
-    {id:'stub-l',type:'inductor',nodeA:3,nodeB:2,value:0.067},
-    {id:'stub-c',type:'capacitor',nodeA:3,nodeB:4,value:1.75e-6},
-  ];
-  const result = solveAcMna(branches, 73);
-  for (const node of [2,3,4]) {
-    expect(result.voltages.get(node)).toBe(result.voltages.get(1));
-    expect(result.diagnostics.voltageUncertainty.get(node)).toBe(result.diagnostics.voltageUncertainty.get(1));
-  }
-  for (const branch of result.branches.slice(2)) {
-    expect(Math.hypot(branch.current.re, branch.current.im)).toBe(0);
-    expect(Math.hypot(branch.voltage.re, branch.voltage.im)).toBe(0);
-  }
-  expect(result.diagnostics.relativeKcl).toBeLessThan(1e-12);
-
-  // An externally excited leaf cannot be reduced to the same equipotential.
-  const excited = solveAcMna([...branches, {id:'i',type:'current_source',nodeA:0,nodeB:4,value:0.001}], 73);
-  expect(excited.voltages.get(4)).not.toEqual(excited.voltages.get(3));
+  expect(presentable).toBeGreaterThanOrEqual(decades === 6 ? 15 : 12);
 });

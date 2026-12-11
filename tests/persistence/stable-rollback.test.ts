@@ -44,7 +44,7 @@ it.runIf(process.env.RHY_VERIFY_STABLE_COMPAT === '1')('keeps the real stable li
       const ac = createAcExample(4);
       await dev.saveProject(ac);
       const future = await dev.exportBackup();
-      expect(future.appVersion).toBe('1.4.0-rc.1');
+      expect(future.appVersion).toBe('1.4.0-rc.2');
 
       stable.close();
       const returned = new old.OhmniaRepository({ factory, tabId: 'returned' });

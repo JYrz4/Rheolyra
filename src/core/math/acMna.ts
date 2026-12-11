@@ -104,6 +104,124 @@ function passiveLeafAliases(branches: readonly AcBranch[], nodes: Set<number>): 
   return parents;
 }
 
+function admittance(b: AcBranch, omega: number): AcComplex {
+  const value = b.type === 'resistor' ? 1 / b.value :
+    b.type === 'capacitor' ? omega * b.value : -1 / (omega * b.value);
+  if (!inRange(value)) throw new Error('Admitancia fuera del rango numérico AC.');
+  return b.type === 'resistor' ? complex(value) : complex(0, value);
+}
+
+function certifiesHomogeneousMode(
+  interior: Set<number>, edges: Set<AcBranch>, omega: number,
+): boolean {
+  const branches = [...edges].filter(b => b.nodeA !== b.nodeB);
+  // R and only one reactance sign share an open half-plane after rotation.
+  // Summing conjugate(V) times KCL then proves that every drop is zero.
+  if (!branches.some(b => b.type === 'capacitor') || !branches.some(b => b.type === 'inductor')) return true;
+
+  const ids = [...interior].sort((a, b) => a - b);
+  const index = new Map(ids.map((id, i) => [id, i]));
+  const n = ids.length;
+  const terms = Array.from({ length: n }, () => Array.from({ length: n }, () => [] as AcComplex[]));
+  const rowWeight = new Array<number>(n).fill(0);
+  for (const b of branches) {
+    const y = admittance(b, omega);
+    const a = index.get(b.nodeA), z = index.get(b.nodeB);
+    if (a !== undefined) {
+      terms[a]![a]!.push(y);
+      rowWeight[a]! += abs(y);
+    }
+    if (z !== undefined) {
+      terms[z]![z]!.push(y);
+      rowWeight[z]! += abs(y);
+    }
+    if (a !== undefined && z !== undefined) {
+      terms[a]![z]!.push(scale(y, -1));
+      terms[z]![a]!.push(scale(y, -1));
+      rowWeight[a]! += abs(y);
+      rowWeight[z]! += abs(y);
+    }
+  }
+  const normalized = terms.map((row, i) => row.map(cell => scale(complexSum(cell), 1 / rowWeight[i]!)));
+  try {
+    const { rows, cols, inverseColumns } = solveAcLinear(normalized, ids.map(() => complex()));
+    // Verify the inverse against the grounded, row-normalized matrix. Include
+    // a margin for stamp and dot-product rounding relative to the uncancelled
+    // row sums. A small ||I - C A||∞ with that margin rules out a null mode.
+    const gamma = 64 * Number.EPSILON * (n + branches.length);
+    return ids.every((_, i) => {
+      const row = inverseColumns.map((column, j) => scale(column[i]!, 1 / cols[i]! / rows[j]!));
+      let defect = gamma * sumMagnitudes(row);
+      for (let j = 0; j < n; j++) {
+        const product = complexSum(row.map((v, k) => mul(v, normalized[k]![j]!)));
+        defect += abs(sub(complex(Number(i === j)), product));
+      }
+      return defect < 1e-6;
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** Find source-free grounded components separated by a single articulation. */
+function reducePassiveOnePorts(
+  branches: readonly AcBranch[], nodes: Set<number>, aliases: Map<number, number>, omega: number,
+): void {
+  const active = [...nodes].filter(node => !aliases.has(node));
+  const incident = new Map(active.map(node => [node, [] as AcBranch[]]));
+  for (const branch of branches) {
+    const nodeA = aliases.get(branch.nodeA) ?? branch.nodeA;
+    const nodeB = aliases.get(branch.nodeB) ?? branch.nodeB;
+    if (nodeA === nodeB && isPassive(branch)) continue;
+    const edge = { ...branch, nodeA, nodeB };
+    incident.get(nodeA)!.push(edge);
+    if (nodeA !== nodeB) incident.get(nodeB)!.push(edge);
+  }
+  const candidates: Array<{ port: number; interior: Set<number>; edges: Set<AcBranch> }> = [];
+  for (const port of active) {
+    const visited = new Set([port]);
+    for (const start of active) {
+      if (visited.has(start)) continue;
+      const interior = new Set([start]);
+      const edges = new Set<AcBranch>();
+      const queue = [start];
+      visited.add(start);
+      for (let i = 0; i < queue.length; i++) {
+        const node = queue[i]!;
+        for (const edge of incident.get(node)!) {
+          edges.add(edge);
+          const other = edge.nodeA === node ? edge.nodeB : edge.nodeA;
+          if (!visited.has(other)) {
+            visited.add(other);
+            interior.add(other);
+            queue.push(other);
+          }
+        }
+      }
+      if (!interior.has(0) && [...edges].every(isPassive) &&
+          [...edges].some(edge => edge.nodeA === port || edge.nodeB === port)) {
+        candidates.push({ port, interior, edges });
+      }
+    }
+  }
+  candidates.sort((a, b) => b.interior.size - a.interior.size);
+  for (const candidate of candidates) {
+    const { port, interior, edges } = candidate;
+    if (aliases.has(port) || [...interior].some(node => aliases.has(node))) continue;
+    if (!certifiesHomogeneousMode(interior, edges, omega)) {
+      throw new Error('Precisión AC insuficiente: modo interno singular o próximo a resonancia en la subred conectada en N' + port + '.');
+    }
+    // Preserve the existing all-zero solve when this would leave only ground.
+    if (aliases.size + interior.size === nodes.size - 1) continue;
+    for (const node of interior) aliases.set(node, port);
+  }
+  for (const [node, parent] of aliases) {
+    let root = parent;
+    while (aliases.has(root)) root = aliases.get(root)!;
+    aliases.set(node, root);
+  }
+}
+
 /** Linear RMS phasors at one positive frequency. Node 0 is reference; currents point A to B. */
 export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): AcResult {
   const omega = 2 * Math.PI * frequencyHz;
@@ -126,6 +244,7 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
   if (nodes.size - 1 > 128) throw new Error('El circuito supera el límite del sistema AC.');
   checkTopology(branches, [...nodes]);
   const aliases = passiveLeafAliases(branches, nodes);
+  reducePassiveOnePorts(branches, nodes, aliases, omega);
   const nodeIds = [...nodes].filter(id => id !== 0 && !aliases.has(id)).sort((a, b) => a - b);
   const index = new Map(nodeIds.map((id, i) => [id, i]));
 
@@ -135,17 +254,15 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
       nodeB: aliases.get(branch.nodeB) ?? branch.nodeB };
     const a = index.get(b.nodeA), z = index.get(b.nodeB);
     if (!isPassive(b)) return { b, a, z, source: phasor(b) };
-    const value = b.type === 'resistor' ? 1 / b.value :
-      b.type === 'capacitor' ? omega * b.value : -1 / (omega * b.value);
-    if (!inRange(value)) throw new Error('Admitancia fuera del rango numérico AC.');
+    const y = admittance(b, omega);
     if (a !== z) {
       for (const node of [a, z]) {
-        if (node !== undefined) minima.set(node, Math.min(minima.get(node) ?? Infinity, Math.abs(value)));
+        if (node !== undefined) minima.set(node, Math.min(minima.get(node) ?? Infinity, abs(y)));
       }
     }
     return {
-      b, a, z, y: b.type === 'resistor' ? complex(value) : complex(0, value),
-      impedance: b.type === 'resistor' ? complex(1 / value) : complex(0, -1 / value),
+      b, a, z, y,
+      impedance: b.type === 'resistor' ? complex(1 / y.re) : complex(0, -1 / y.im),
     };
   });
 
@@ -189,6 +306,7 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
   const nodeCurrents = Array.from({ length: size }, () => [] as AcComplex[]);
   const perturbation = new Array<number>(size).fill(0);
   let voltageResidual = 0;
+  let worstVoltageBranch = '';
   const results = stamped.map(({ b, a, z, y, impedance, source, currentIndex }) => {
     const va = voltages.get(b.nodeA)!, vb = voltages.get(b.nodeB)!;
     const drop = sub(va, vb);
@@ -210,19 +328,28 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
     if (currentIndex !== undefined) {
       perturbation[currentIndex] = abs(voltage);
       const roundoff = 8 * Number.EPSILON * (abs(va) + abs(vb));
-      voltageResidual = Math.max(voltageResidual,
-        relative(Math.max(0, abs(sub(drop, voltage)) - roundoff), abs(drop) + abs(voltage)));
+      const residual = relative(Math.max(0, abs(sub(drop, voltage)) - roundoff), abs(drop) + abs(voltage));
+      if (!Number.isFinite(residual)) throw new Error('Precisión AC insuficiente: residuo de tensión no finito en rama ' + b.id + '.');
+      if (residual > voltageResidual) {
+        voltageResidual = residual;
+        worstVoltageBranch = b.id;
+      }
     }
     return { id: b.id, voltage, current, power };
   });
 
-  const relativeKcl = Math.max(...nodeCurrents.map(currents => relative(abs(complexSum(currents)), sumMagnitudes(currents))));
+  const kclByNode = nodeIds.map((_, i) => relative(abs(complexSum(nodeCurrents[i]!)), sumMagnitudes(nodeCurrents[i]!)));
+  const relativeKcl = Math.max(0, ...kclByNode);
   const powers = results.map(result => result.power);
   const totalPower = complexSum(powers);
   const relativePowerImbalance = relative(abs(totalPower), sumMagnitudes(powers));
-  if (![relativeKcl, voltageResidual, relativePowerImbalance].every(residual => residual <= 1e-8)) {
-    throw new Error('Precisión AC insuficiente: falta de cierre relativo de corriente, tensión o potencia.');
-  }
+  const invalid = (residual: number) => !(residual <= 1e-8);
+  const failures = [
+    invalid(relativeKcl) ? 'KCL en N' + nodeIds[kclByNode.indexOf(relativeKcl)] + ' (' + relativeKcl.toExponential(3) + ')' : '',
+    invalid(voltageResidual) ? 'tensión en rama ' + worstVoltageBranch + ' (' + voltageResidual.toExponential(3) + ')' : '',
+    invalid(relativePowerImbalance) ? 'potencia compleja (' + relativePowerImbalance.toExponential(3) + ')' : '',
+  ].filter(Boolean);
+  if (failures.length) throw new Error('Precisión AC insuficiente: falta de cierre relativo de ' + failures.join(', ') + '.');
 
   // First-order componentwise perturbation in the equation data, pushed through
   // the inverse of the balanced matrix. It uses branch contributions before
@@ -279,6 +406,14 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
       : Number.EPSILON;
     const currentSensitivity = currentIndex === undefined ? branch.y ? dropSensitivity + Number.EPSILON : Number.EPSILON :
       assess(relativeResponse(currentIndex, undefined, result.current), localCurrent, () => unresolvedBranchCurrents.add(b.id));
+    // Even an auxiliary branch current can lose relative precision if its
+    // constitutive equation subtracts voltages at their representability floor.
+    // Keep an unproved small drop distinct from an exact, topological zero.
+    if (branch.y && a !== z && a !== undefined && z !== undefined &&
+        abs(result.voltage) <= 8 * Number.EPSILON *
+          (abs(voltages.get(b.nodeA)!) + abs(voltages.get(b.nodeB)!))) {
+      unresolvedBranchVoltages.add(b.id);
+    }
     if (branch.y && unresolvedBranchVoltages.has(b.id)) unresolvedBranchCurrents.add(b.id);
     if (!source && currentIndex !== undefined && unresolvedBranchCurrents.has(b.id)) unresolvedBranchVoltages.add(b.id);
     // Relative perturbations in voltage and current also affect the complex power.

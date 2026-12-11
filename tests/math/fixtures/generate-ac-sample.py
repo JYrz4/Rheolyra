@@ -31,24 +31,56 @@ def div(a, b):
     return ((a[0] * b[0] + a[1] * b[1]) / q, (a[1] * b[0] - a[0] * b[1]) / q)
 
 
+def structural_zeros(branches, count):
+    # A passive block with one external port is equipotential if the full
+    # grounded reference is nonsingular, including all its internal nodes.
+    endpoints = [(b["nodeA"], b["nodeB"]) for b in branches]
+    zeros = set()
+    for port in range(count + 1):
+        outside = set(range(count + 1)) - {port}
+        while outside:
+            component = {outside.pop()}
+            queue = list(component)
+            attached = set()
+            for node in queue:
+                for index, (a, b) in enumerate(endpoints):
+                    if node not in (a, b):
+                        continue
+                    attached.add(index)
+                    other = b if node == a else a
+                    if other in outside:
+                        outside.remove(other)
+                        component.add(other)
+                        queue.append(other)
+            if 0 not in component and attached and all(
+                branches[i]["type"] not in ("voltage_source", "current_source") for i in attached
+            ):
+                zeros.update(attached)
+    return zeros
+
+
 def reference(branches, nodes, frequency):
     with localcontext() as ctx:
         ctx.prec = 60
         omega = 2 * PI * D(frequency)
         root = D(3).sqrt() / 2
         a = [[ZERO] * (nodes + 2) for _ in range(nodes + 1)]
+        stamps = []
         for branch in branches:
             i, j = branch["nodeA"] - 1, branch["nodeB"] - 1
             v, t = D(branch["value"]), branch["type"]
             if t == "voltage_source":
                 a[i][nodes], a[nodes][i] = ONE, ONE
                 a[nodes][-1] = (v * root, v / 2)
+                stamps.append(None)
             elif t == "current_source":
-                a[j][-1] = add(a[j][-1], (v / 2, -v * root))
+                stamps.append((v / 2, -v * root))
+                a[j][-1] = add(a[j][-1], stamps[-1])
             else:
                 y = (ONE[0] / v, ZERO[1]) if t == "resistor" else (
                     (ZERO[0], omega * v) if t == "capacitor" else (ZERO[0], -ONE[0] / (omega * v))
                 )
+                stamps.append(y)
                 for row, col, sign in ((i, i, 1), (j, j, 1), (i, j, -1), (j, i, -1)):
                     if row >= 0 and col >= 0:
                         a[row][col] = (add if sign == 1 else sub)(a[row][col], y)
@@ -68,7 +100,26 @@ def reference(branches, nodes, frequency):
             for j in range(i + 1, nodes + 1):
                 v = sub(v, mul(a[i][j], x[j]))
             x[i] = div(v, a[i][i])
-        return [[float(re), float(im)] for re, im in x[:nodes]]
+        voltages = [ZERO, *x[:nodes]]
+        zeros = structural_zeros(branches, nodes)
+        values = []
+        for i, branch in enumerate(branches):
+            voltage = sub(voltages[branch["nodeA"]], voltages[branch["nodeB"]])
+            if branch["type"] == "voltage_source":
+                current = x[nodes]
+            elif branch["type"] == "current_source":
+                current = stamps[i]
+            else:
+                current = mul(voltage, stamps[i])
+            if i in zeros:
+                if max(norm(voltage), norm(current)) > D("1e-72"):
+                    raise ValueError(f'Unexpected nonzero sample in passive block: {branch["id"]}')
+                voltage = current = ZERO
+            power = mul(voltage, (current[0], -current[1]))
+            values.append(dict(id=branch["id"], voltage=list(map(float, voltage)),
+                               current=list(map(float, current)), power=list(map(float, power)),
+                               structuralZero=i in zeros))
+        return [list(map(float, z)) for z in voltages[1:]], values
 
 
 def cases():
@@ -95,8 +146,9 @@ def cases():
             branches.extend((branch("vs", "vs", 1, 0, 1, 30), branch("is", "cs", 0, n, 1e-3, -60)))
             f = 10 ** rng.uniform(0, 6)
             if ix % 10 == 0:
+                voltages, branch_results = reference(branches, n, f)
                 yield dict(decades=decades, index=ix, frequency=f, branches=branches,
-                           voltages=reference(branches, n, f))
+                           voltages=voltages, branchResults=branch_results)
 
 
 if __name__ == "__main__":

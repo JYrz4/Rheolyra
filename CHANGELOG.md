@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.0-rc.2] — Corrección matemática
+
+- Reduce subredes pasivas de un solo borne cuando su solución interna es única. Mantiene la protección frente a modos LC singulares o próximos a resonancia.
+- Identifica el residuo y el nodo o rama responsables de un rechazo. Añade expectativas individuales para E9 y referencias de precisión ampliada también para corriente y potencia compleja.
+
 ## [1.4.0-rc.1] — Candidata de publicación
 
 - Añade análisis AC sinusoidal en el editor con condensadores, inductores, fuentes de tensión y corriente, instrumentos ideales y procedimientos de resolución.

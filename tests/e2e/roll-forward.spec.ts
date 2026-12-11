@@ -119,7 +119,7 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     const response = await page.goto(origin);
     expect(response?.headers()['content-security-policy']).toContain("connect-src 'none'");
     expect(response?.headers()['content-security-policy']).toContain("worker-src 'self'");
-    await expect(page.locator('.dev-version')).toHaveText('1.4.0-rc.1');
+    await expect(page.locator('.dev-version')).toHaveText('1.4.0-rc.2');
     await page.click('[data-mode="library"]');
     await expect(page.locator('[data-lib-tab="saved"]')).toContainText('(2)');
     await expect(page.locator('[data-lib-tab="drafts"]')).toContainText('(' + dev.payload.drafts.length + ')');
@@ -135,7 +135,7 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     expect((await worker).url()).toMatch(/\/assets\/.*\.js$/);
     await expect(page.locator('#ac-sweep-output')).toContainText('101 puntos finitos');
     const rc = await downloadBackup(page);
-    expect(rc.payload.appVersion).toBe('1.4.0-rc.1');
+    expect(rc.payload.appVersion).toBe('1.4.0-rc.2');
     expect(rc.payload.checksum).toBe(dev.payload.checksum);
 
     await page.close();
