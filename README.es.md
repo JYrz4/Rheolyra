@@ -4,7 +4,7 @@
 
 Rheolyra es un laboratorio de navegador sin conexión para dibujar y resolver circuitos lineales DC y circuitos AC sinusoidales en régimen permanente. El laboratorio DC incluye métodos académicos, aprendizaje guiado, ejercicios y exámenes. En AC incorpora componentes reactivos, fasores RMS, sondas diferenciales, barridos lineales o logarítmicos y diagramas de Bode.
 
-**1.4.0-rc.2** es una candidata de publicación. Consulta el [registro de cambios](CHANGELOG.md) y la [guía de corriente alterna](docs/AC-EXPERIMENTAL.md).
+**Rheolyra 1.4.0** · [Notas de publicación](docs/RELEASE-1.4.0.md#español) · [Registro de cambios](CHANGELOG.md) · [Guía de corriente alterna](docs/AC-EXPERIMENTAL.md).
 
 ![Diagramas de Bode de módulo y fase junto a un filtro RC en el editor](docs/screenshots/12-ac-bode.png)
 
@@ -12,7 +12,7 @@ Rheolyra es un laboratorio de navegador sin conexión para dibujar y resolver ci
 
 ## Abrir la aplicación
 
-**Distribución.** La primera publicación contiene únicamente código fuente. El portátil Windows sigue un proceso separado de mantenimiento.
+**Distribución.** Rheolyra 1.4.0 se distribuye como código fuente. Sigue las instrucciones siguientes para compilarla o ejecutarla.
 
 **Desde el código fuente.** Instala la versión de Node.js indicada en [`.node-version`](.node-version) y ejecuta estos comandos desde la raíz.
 

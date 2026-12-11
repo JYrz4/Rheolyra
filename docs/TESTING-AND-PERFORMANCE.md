@@ -23,7 +23,7 @@ Usa `npm run test:quick` para las comprobaciones habituales, `npm run test:audit
 
 ## Capturas documentales
 
-Las diez imágenes de [docs/screenshots](screenshots/) muestran una sesión de Chromium con datos sintéticos. Incluyen el editor, los métodos de resolución, la biblioteca, el informe y la vista móvil. La referencia de regeneración es `npm run test:e2e:docs` después de compilar.
+Las capturas de [docs/screenshots](screenshots/) se generan en Chromium con datos sintéticos. Después de compilar, usa `npm run test:e2e:docs` para las diez capturas generales y `npm run test:e2e -- tests/e2e/ac-frequency.spec.ts -g "plots a real filter"` para las de fasores y Bode.
 
 ## Performance / Rendimiento
 

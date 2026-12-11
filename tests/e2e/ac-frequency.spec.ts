@@ -10,13 +10,10 @@ test('plots a real filter, handles null references and cancels an obsolete worke
   await expect(page.locator('#project-name-in')).toHaveValue('RC · filtro paso bajo');
   await page.locator('.comp-capacitor .comp-hitbox').click();
   await expect(page.locator('#insp-pol')).toBeDisabled();
-  await page.locator('#insp-val').fill('-10 µF');
-  await page.locator('#insp-val').press('Tab');
-  await expect(page.locator('#insp-val')).toHaveValue('10 µF');
-  await expect(page.locator('#insp-err')).toContainText('mayor');
   await page.click('[data-rtab="frequency"]');
   await expect(page.locator('#ac-phasors')).toContainText('A RMS');
   await expect(page.locator('#ac-phasors')).toContainText('V RMS');
+  await page.screenshot({path:testInfo.outputPath('ac-phasors.png')});
   await page.selectOption('#ac-filter', 'low');
   await page.click('#ac-run-sweep');
   await expect(page.locator('#ac-sweep-status')).toContainText('ms hasta presentar');
@@ -25,6 +22,11 @@ test('plots a real filter, handles null references and cancels an obsolete worke
   console.info('AC benchmark RC/101:', await page.locator('#ac-sweep-status').textContent());
   await page.locator('#ac-sweep-output').getByRole('img', {name:'Bode · ganancia (dB)'}).scrollIntoViewIfNeeded();
   await page.screenshot({path:testInfo.outputPath('ac-bode.png')});
+
+  await page.locator('#insp-val').fill('-10 µF');
+  await page.locator('#insp-val').press('Tab');
+  await expect(page.locator('#insp-val')).toHaveValue('10 µF');
+  await expect(page.locator('#insp-err')).toContainText('mayor');
 
   const node = await page.locator('#ac-in-minus').inputValue();
   await page.selectOption('#ac-in-plus', node);

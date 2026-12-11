@@ -4,7 +4,7 @@
 
 Rheolyra is an offline browser laboratory for drawing and analysing linear DC circuits and sinusoidal AC circuits in steady state. The DC laboratory includes academic methods, guided work, exercises and exams. The AC laboratory includes reactive components, RMS phasors, differential probes, and linear or logarithmic frequency sweeps with Bode plots.
 
-**1.4.0-rc.2** is a release candidate. See the [change log](CHANGELOG.md) and [AC guide](docs/AC-EXPERIMENTAL.md).
+**Rheolyra 1.4.0** · [Release notes](docs/RELEASE-1.4.0.md#english) · [Change log](CHANGELOG.md) · [AC guide](docs/AC-EXPERIMENTAL.md).
 
 ![Magnitude and phase Bode plots beside an RC filter in the editor](docs/screenshots/12-ac-bode.png)
 
@@ -12,7 +12,7 @@ Rheolyra is an offline browser laboratory for drawing and analysing linear DC ci
 
 ## Run the application
 
-**Distribution.** The initial public distribution is source-only. The Windows portable package remains a separate maintainer project.
+**Distribution.** Rheolyra 1.4.0 is a source release. Build or run it from source using the instructions below.
 
 **From source.** Install the Node.js version in [`.node-version`](.node-version), then run these commands from the repository root.
 

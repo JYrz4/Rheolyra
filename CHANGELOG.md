@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0] — Laboratorio de corriente alterna
+
+- Integra el análisis sinusoidal lineal en régimen permanente en el editor, con condensadores, inductores, fuentes sinusoidales e instrumentos ideales. Incluye fasores RMS, potencia compleja y procedimientos de resolución.
+- Añade barridos lineales y logarítmicos cancelables, diagramas de Bode con referencias diferenciales y ejemplos de filtros. Los resultados sin fiabilidad numérica suficiente se omiten, con huecos en los barridos.
+- Mantiene la biblioteca de las compilaciones compatibles de la familia 1.4 en el mismo perfil y origen. Conserva separada la biblioteca de 1.3.1 y documenta la importación explícita y el retorno.
+- Conserva el comportamiento eléctrico de RC2, incluidas las comprobaciones de cierre y el tratamiento de modos internos LC. Consulta las [notas de publicación bilingües](docs/RELEASE-1.4.0.md).
+
 ## [1.4.0-rc.2] — Corrección matemática
 
 - Reduce subredes pasivas de un solo borne cuando su solución interna es única. Mantiene la protección frente a modos LC singulares o próximos a resonancia.

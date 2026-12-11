@@ -7,6 +7,7 @@ import { loadVerifiedApp, startStaticServer } from '../../scripts/static-server.
 
 const stableRevision = '831173e559b5b91df912195651514e50a2eeb1b8';
 const devRevision = '35ef81927aeaa787017a16801b7c6666a5490bad';
+const rc2Revision = '34f471f9a2e01e8920aedfeaf91cfd6eaa18aa5b';
 
 function buildHistorical(root: string, label: string, sha: string) {
   const dir = mkdtempSync(join(root, label + '-'));
@@ -51,7 +52,9 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
   try {
     const stable = buildHistorical(root, 'stable', stableRevision);
     const development = buildHistorical(root, 'development', devRevision);
-    const candidate = loadVerifiedApp(resolve('dist'));
+    const rc2 = buildHistorical(root, 'rc2', rc2Revision);
+    const release = loadVerifiedApp(resolve('dist'));
+    expect(release.identity.version).toBe('1.4.0');
     const app = { ...stable };
     server = await startStaticServer(app, 0);
     const bind = server.server.address();
@@ -114,14 +117,31 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     expect(dev.payload.appVersion).toBe('1.4.0-dev.1');
 
     await page.close();
-    Object.assign(app, candidate);
+    Object.assign(app, rc2);
+    page = await context.newPage();
+    await page.goto(origin);
+    await expect(page.locator('.dev-version')).toHaveText('1.4.0-rc.2');
+    const rcBeforeSave = await downloadBackup(page);
+    expect(rcBeforeSave.payload.appVersion).toBe('1.4.0-rc.2');
+    expect(rcBeforeSave.payload.checksum).toBe(dev.payload.checksum);
+    await page.click('#btn-new-empty');
+    await placeResistor(page);
+    await page.locator('#project-name-in').fill('Proyecto guardado en RC2');
+    await page.click('#btn-save');
+    await expect(page.locator('#save-status-pill')).toContainText('Guardado');
+    const rc = await downloadBackup(page);
+    expect(rc.payload.projects).toHaveLength(3);
+
+    await page.close();
+    Object.assign(app, release);
     page = await context.newPage();
     const response = await page.goto(origin);
     expect(response?.headers()['content-security-policy']).toContain("connect-src 'none'");
     expect(response?.headers()['content-security-policy']).toContain("worker-src 'self'");
-    await expect(page.locator('.dev-version')).toHaveText('1.4.0-rc.2');
+    await expect(page.locator('.dev-version')).toHaveText('1.4.0');
     await page.click('[data-mode="library"]');
-    await expect(page.locator('[data-lib-tab="saved"]')).toContainText('(2)');
+    await expect(page.locator('[data-lib-tab="saved"]')).toContainText('(3)');
+    await expect(page.locator('#library-host')).toContainText('Proyecto guardado en RC2');
     await expect(page.locator('[data-lib-tab="drafts"]')).toContainText('(' + dev.payload.drafts.length + ')');
     await page.click('[data-lib-tab="drafts"]');
     await expect(page.locator('#library-host')).toContainText('Borrador antes de 1.4');
@@ -134,9 +154,9 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     await page.click('#ac-run-sweep');
     expect((await worker).url()).toMatch(/\/assets\/.*\.js$/);
     await expect(page.locator('#ac-sweep-output')).toContainText('101 puntos finitos');
-    const rc = await downloadBackup(page);
-    expect(rc.payload.appVersion).toBe('1.4.0-rc.2');
-    expect(rc.payload.checksum).toBe(dev.payload.checksum);
+    const released = await downloadBackup(page);
+    expect(released.payload.appVersion).toBe('1.4.0');
+    expect(released.payload.checksum).toBe(rc.payload.checksum);
 
     await page.close();
     Object.assign(app, stable);
@@ -145,7 +165,7 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     await page.click('[data-mode="library"]');
     await expect(page.locator('[data-lib-tab="saved"]')).toContainText('(1)');
     await expect(page.locator('#library-host')).not.toContainText('Filtro guardado en desarrollo');
-    await importBackup(page, rc.buffer, /Error de validación: Versión del esquema/);
+    await importBackup(page, released.buffer, /Error de validación: Versión del esquema/);
     const returned = await downloadBackup(page);
     expect(returned.payload.checksum).toBe(before.payload.checksum);
     expect(external).toEqual([]);
