@@ -163,6 +163,33 @@ function certifiesHomogeneousMode(
   }
 }
 
+/** Find cut vertices in the already connected, leaf-reduced graph. */
+function articulationPorts(incident: Map<number, AcBranch[]>): Set<number> {
+  const ports = new Set([0]);
+  const entry = new Map<number, number>();
+  let time = 0;
+  const visit = (node: number, incoming?: AcBranch): number => {
+    const start = ++time;
+    entry.set(node, start);
+    let earliest = start;
+    for (const edge of incident.get(node)!) {
+      if (edge === incoming) continue;
+      const other = edge.nodeA === node ? edge.nodeB : edge.nodeA;
+      const seen = entry.get(other);
+      if (seen !== undefined) {
+        earliest = Math.min(earliest, seen);
+      } else {
+        const child = visit(other, edge);
+        if (child >= start) ports.add(node);
+        earliest = Math.min(earliest, child);
+      }
+    }
+    return earliest;
+  };
+  visit(0);
+  return ports;
+}
+
 /** Find source-free grounded components separated by a single articulation. */
 function reducePassiveOnePorts(
   branches: readonly AcBranch[], nodes: Set<number>, aliases: Map<number, number>, omega: number,
@@ -178,7 +205,9 @@ function reducePassiveOnePorts(
     if (nodeA !== nodeB) incident.get(nodeB)!.push(edge);
   }
   const candidates: Array<{ port: number; interior: Set<number>; edges: Set<AcBranch> }> = [];
+  const ports = articulationPorts(incident);
   for (const port of active) {
+    if (!ports.has(port)) continue;
     const visited = new Set([port]);
     for (const start of active) {
       if (visited.has(start)) continue;
