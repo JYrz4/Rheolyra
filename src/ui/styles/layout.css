@@ -772,3 +772,26 @@ kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--bo
     border-top: 1px solid var(--border-subtle);
   }
 }
+
+.dev-version { color: var(--text-muted); font: 10px var(--font-mono); }
+.mode-btn[hidden] { display: none; }
+.ac-reference { font-size: 11px; margin: 4px 0 0; color: var(--text-secondary); }
+.ac-control-grid, .ac-phasors { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+.ac-control-grid label { display: grid; gap: 3px; align-content: start; font-size: 12px; }
+.ac-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ac-figure { margin: 6px 0; padding: 8px; border: 1px solid var(--border-subtle); border-radius: 6px; }
+.ac-figure figcaption { font-weight: 650; }
+.ac-figure svg { width: 100%; max-height: 230px; }
+.ac-figure svg text { fill: currentColor; font: 9px var(--font-mono); }
+.ac-figure ul { font-size: 11px; padding-inline-start: 16px; }
+.ac-figure p { font-size: 11px; }
+
+.ac-terminal-label {
+  pointer-events: none;
+  text-anchor: middle;
+  fill: var(--accent-cyan);
+  font: 10px var(--font-mono);
+  paint-order: stroke;
+  stroke: var(--bg-panel);
+  stroke-width: 3px;
+}

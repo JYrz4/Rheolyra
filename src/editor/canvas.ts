@@ -8,7 +8,7 @@ import {
   nextDesignator,
 } from '../core/model/factory.ts';
 import { editorGeometryError, inspectEditorGeometry, type EditorGeometry } from '../core/model/geometryBudget.ts';
-import { getWorldTerminals } from '../core/model/terminals.ts';
+import { getLogicalPolarityOrder, getWorldTerminals, hasPolarity } from '../core/model/terminals.ts';
 import type {
   CircuitComponent,
   CircuitDiagram,
@@ -64,6 +64,7 @@ export class CircuitCanvasController {
 
   private diagram: CircuitDiagram;
   private solution: MnaSolution | null = null;
+  private acTerminalNodes: ReadonlyMap<string, number> | undefined;
   private acMeters = new Map<string, { voltage?: number; current?: number }>();
   private readonly history = new DiagramHistory(100);
   private readonly callbacks: EditorCallbacks;
@@ -222,12 +223,14 @@ export class CircuitCanvasController {
   setSolution(solution: MnaSolution | null): void {
     this.solution = solution;
     this.acMeters.clear();
+    this.acTerminalNodes = undefined;
     this.render();
   }
 
-  setAcMeters(meters: ReadonlyMap<string, { voltage?: number; current?: number }>): void {
+  setAcMeters(meters: ReadonlyMap<string, { voltage?: number; current?: number }>, terminalNodes?: ReadonlyMap<string, number>): void {
     this.solution = null;
     this.acMeters = new Map(meters);
+    this.acTerminalNodes = terminalNodes;
     this.render();
   }
 
@@ -438,10 +441,10 @@ export class CircuitCanvasController {
   }
 
   flipPolaritySelected(): void {
-    if (this.selectedIds.size === 0) return;
+    if (!this.diagram.components.some(c => this.selectedIds.has(c.id) && hasPolarity(c.type))) return;
     this.commitMutation((d) => {
       for (const c of d.components) {
-        if (this.selectedIds.has(c.id)) {
+        if (this.selectedIds.has(c.id) && hasPolarity(c.type)) {
           c.polarityFlipped = !c.polarityFlipped;
         }
       }
@@ -1111,18 +1114,24 @@ export class CircuitCanvasController {
       });
 
       const terminals = getWorldTerminals(comp);
+      const order = getLogicalPolarityOrder(comp);
       const termDots = terminals
         .map((t) => {
           // Local offset relative to component center
           const lx = t.x - comp.x;
           const ly = t.y - comp.y;
-          const nodeId = this.solution?.netlist.terminalToNode.get(`${comp.id}:${t.terminalId}`);
+          const terminalKey = `${comp.id}:${t.terminalId}`;
+          const nodeId = this.solution?.netlist.terminalToNode.get(terminalKey);
+          const acNode = this.acTerminalNodes?.get(terminalKey);
+          const acLabel = acNode === undefined ? '' : (comp.type === 'ground' ? 'N0' :
+            (t.terminalId === order.posTerminalId ? 'A' : 'B') + ' · N' + acNode);
+          const marker = isSelected && acLabel ? '<text class="ac-terminal-label" x="' + lx + '" y="' + (ly + 15) + '">' + acLabel + '</text>' : '';
           const nodeV = nodeId !== undefined ? this.solution?.nodeVoltages.get(nodeId) : undefined;
           const vBadge =
             this.showLiveOverlay && nodeV !== undefined && comp.type !== 'ground' && nodeId !== 0
               ? `<title>Nodo N${nodeId}: ${formatQuantity(nodeV, 'voltage').full}</title>`
               : '';
-          return `<circle cx="${lx}" cy="${ly}" r="4.2" class="terminal-pin" tabindex="-1" role="button" aria-label="${escapeAttribute(comp.designator + ', terminal ' + t.label)}" data-keyboard-label="terminal:${comp.id}:${t.terminalId}" data-terminal-id="${t.terminalId}" data-component-parent="${comp.id}">${vBadge}</circle>`;
+          return `<circle cx="${lx}" cy="${ly}" r="4.2" class="terminal-pin" tabindex="-1" role="button" aria-label="${escapeAttribute(comp.designator + ', terminal ' + t.label + (acLabel ? ', ' + acLabel : ''))}" data-keyboard-label="terminal:${comp.id}:${t.terminalId}" data-terminal-id="${t.terminalId}" data-component-parent="${comp.id}">${vBadge}</circle>${marker}`;
         })
         .join('');
 

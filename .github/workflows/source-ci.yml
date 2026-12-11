@@ -37,6 +37,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version-file: .node-version
@@ -45,6 +46,8 @@ jobs:
       - run: npm run inventory:check
       - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
       - run: npm run verify:all
+        env:
+          RHY_VERIFY_STABLE_COMPAT: '1'
       - run: git diff --exit-code HEAD -- docs/screenshots
 
   advisories:

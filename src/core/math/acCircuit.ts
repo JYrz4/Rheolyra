@@ -8,10 +8,14 @@ export type AcCircuitReport =
   | { kind: 'unavailable'; frequency: number; netlist: ElectricalNetlist; message: string };
 
 export function analyzeAcCircuit(diagram: CircuitDiagram): AcCircuitReport {
-  const frequency = diagram.acFrequencyHz ?? 0;
+  return prepareAcCircuit(diagram)(diagram.acFrequencyHz ?? 0);
+}
+
+/** Build terminal connectivity once for a fixed snapshot. */
+export function prepareAcCircuit(diagram: CircuitDiagram): (frequency: number) => AcCircuitReport {
   const netlist = buildNetlist(diagram);
-  const unavailable = (message: string): AcCircuitReport => ({ kind: 'unavailable', frequency, netlist, message });
-  if (!netlist.branches.length) return unavailable('Añade componentes y conéctalos para resolver el circuito AC.');
+  const unavailable = (frequency: number, message: string): AcCircuitReport => ({ kind: 'unavailable', frequency, netlist, message });
+  if (!netlist.branches.length) return frequency => unavailable(frequency, 'Añade componentes y conéctalos para resolver el circuito AC.');
   const branches: AcBranch[] = [];
   for (const { component: c, nodeA, nodeB } of netlist.branches) {
     const base = { id: c.id, nodeA, nodeB, value: c.value };
@@ -35,21 +39,23 @@ export function analyzeAcCircuit(diagram: CircuitDiagram): AcCircuitReport {
         branches.push({ ...base, type: 'current_source', value: 0 });
         break;
       default:
-        return unavailable('Sustituye las fuentes DC por fuentes sinusoidales para resolver en AC.');
+        return frequency => unavailable(frequency, 'Sustituye las fuentes DC por fuentes sinusoidales para resolver en AC.');
     }
   }
-  try {
-    const result = solveAcMna(branches, frequency);
-    if (result.diagnostics.parameterSensitivity === 'high') {
-      return unavailable('Sensibilidad numérica alta. Se omiten todos los resultados AC porque no se puede acreditar su precisión.');
+  return frequency => {
+    try {
+      const result = solveAcMna(branches, frequency);
+      if (result.diagnostics.parameterSensitivity === 'high') {
+        return unavailable(frequency, 'Sensibilidad numérica alta. Se omiten todos los resultados AC porque no se puede acreditar su precisión.');
+      }
+      if (result.branches.some(branch => !Number.isFinite(abs(branch.power)))) {
+        return unavailable(frequency, 'Potencia aparente fuera del rango numérico.');
+      }
+      return { kind: 'ready', frequency, netlist, result };
+    } catch (error) {
+      return unavailable(frequency, error instanceof Error ? error.message : 'El circuito AC no se pudo resolver.');
     }
-    if (result.branches.some(branch => !Number.isFinite(abs(branch.power)))) {
-      return unavailable('Potencia aparente fuera del rango numérico.');
-    }
-    return { kind: 'ready', frequency, netlist, result };
-  } catch (error) {
-    return unavailable(error instanceof Error ? error.message : 'El circuito AC no se pudo resolver.');
-  }
+  };
 }
 
 export function passiveImmittance(type: string, value: number, frequency: number): { impedance: AcComplex; admittance: AcComplex } | undefined {

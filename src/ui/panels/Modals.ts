@@ -34,6 +34,7 @@ export function openBackupModal(
           IndexedDB almacena tus circuitos localmente por navegador y origen (sin nube). Si borras los datos del sitio o cambias de equipo/puerto, esos datos locales no estarán disponibles. El cifrado opcional protege <strong>únicamente</strong> el archivo <code>.json</code> exportado; la base IndexedDB local no está cifrada por Rheolyra.
         </div>
 
+        <p>La biblioteca de desarrollo está separada de 1.3.1. Importa una copia conservando intacto el archivo de la versión estable. Para volver a 1.3.1, usa su biblioteca o restaura esa copia en 1.3.1.</p>
         <h4>1. Exportar copia de seguridad completa</h4>
         <p style="font-size:12px;color:var(--text-secondary)">
           Exporta JSON portable (proyectos, papelera, instantáneas y borradores) o cífralo opcionalmente con <strong>AES-GCM-256 + PBKDF2-SHA256 (600 000 iteraciones)</strong>. La contraseña nunca se almacena junto al contenido cifrado.

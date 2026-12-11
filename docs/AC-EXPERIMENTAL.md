@@ -12,6 +12,25 @@ La condición estimada de la matriz equilibrada se obtiene del producto de las n
 
 El experimento serie calcula Z = R + j(ωL − 1/(ωC)), I = V/Z y la frecuencia de resonancia usando raíces separadas de L y C. Señala la sensibilidad cuando la cancelación reactiva es grande respecto a la impedancia total y rechaza resultados fuera del rango normal de doble precisión.
 
-Las pruebas incluyen una referencia racional independiente para una red de 21 nodos, referencias de divisor de tensión, reducción serie/paralelo de una red reactiva, fuentes en distintas fases y casos de sensibilidad extrema. Quedan fuera los métodos académicos específicos de DC, los exámenes automáticos e inversos en AC, el análisis temporal, los barridos, las fuentes dependientes y el acoplamiento magnético.
+Las pruebas incluyen una referencia racional independiente para una red de 21 nodos, referencias de divisor de tensión, reducción serie/paralelo de una red reactiva, fuentes en distintas fases y casos de sensibilidad extrema. Quedan fuera los métodos académicos específicos de DC, los exámenes automáticos e inversos en AC, el análisis temporal, las fuentes dependientes y el acoplamiento magnético.
 
-El proyecto guarda los componentes y los parámetros, y vuelve a resolver al abrirlo. El esquema 3 conserva los proyectos y copias anteriores. Las versiones previas no pueden abrir proyectos guardados con el nuevo esquema. El voltímetro ideal mide la tensión sin cargar el circuito y el amperímetro ideal se inserta en serie; ambos muestran magnitud RMS en el lienzo y fase en la tabla.
+El proyecto guarda los componentes y los parámetros, y vuelve a resolver al abrirlo. El esquema 3 conserva los proyectos y copias anteriores. Las versiones previas no pueden abrir proyectos guardados con el nuevo esquema. La candidata 1.4.0-dev.1 abre una biblioteca, un canal de pestañas y una recuperación de sesión separados. El voltímetro ideal mide la tensión sin cargar el circuito y el amperímetro ideal se inserta en serie; ambos muestran magnitud RMS en el lienzo y fase en la tabla. Al seleccionar una rama, el lienzo y el inspector identifican A, B y sus nodos. Resistencias, condensadores e inductores mantienen su referencia al rotar; la inversión de polaridad solo actúa en fuentes e instrumentos. Un dato rechazado se devuelve al valor aplicado antes de continuar.
+
+## Fasores y barrido
+
+En modo AC, abre «Fasores y Bode». Selecciona los bornes de entrada y salida y hasta dos corrientes de rama. Las tensiones y corrientes usan diagramas y escalas independientes. En los ejemplos de filtros, IN y OUT definen las referencias iniciales.
+
+El barrido toma entre 2 y 256 muestras lineales o logarítmicas. Reconstruye la conectividad una vez y resuelve cada frecuencia en un Worker. Puedes cancelar el cálculo. Editar el circuito o la frecuencia aplicada, cambiar las sondas o salir del panel invalida su resultado. Las curvas muestran huecos en las muestras no fiables y la fase se desenvuelve por tramos válidos.
+
+Bode muestra la relación compleja V(salida +) − V(salida −), dividida por V(entrada +) − V(entrada −). Todas las fuentes conservan sus fases y amplitudes. Con varias fuentes, es una relación de la respuesta observada. La entrada nula deja la relación indefinida. Una salida calculada exactamente nula da −∞ dB y fase indefinida, sin coordenada finita en la curva. Las diferencias que no pueden distinguirse con precisión suficiente se omiten.
+
+Los ejemplos RC/CR y RLC muestran paso bajo, paso alto, paso banda y rechazo de banda. Selecciona el tipo de filtro para estimar los cruces a −3 dB respecto al máximo del intervalo muestreado. La interpolación actúa sobre dB y usa la escala de frecuencia elegida. El ancho entre los dos cruces y el extremo de banda son estimaciones, no valores analíticos. Si faltan puntos fiables o los cruces no son únicos y compatibles, queda sin estimación. La experimentación paramétrica está disponible editando R, L y C y repitiendo el barrido. No se comparan familias de valores simultáneamente.
+
+## Convivencia y recuperación
+
+1. En 1.3.1, abre «Copias» y exporta la biblioteca completa, incluidos proyectos, papelera, instantáneas y borradores. Conserva una copia original sin modificar y registra la versión y el origen de la aplicación.
+2. En 1.4.0-dev.1, importa una copia del archivo mediante «Combinar». La candidata escribe en su propia base. Las pruebas comparan el código publicado de 1.3.1 con la candidata sobre una misma fábrica IndexedDB sintética y verifican el hash de la biblioteca de 1.3.1 antes y después.
+3. Para volver, abre 1.3.1 con su biblioteca anterior. En un navegador vacío o si la biblioteca original ya no está disponible, restaura en 1.3.1 el archivo original guardado en el paso 1. No restaures en 1.3.1 las copias nuevas que contienen esquema 3. Conserva también una copia de la biblioteca de desarrollo para retomar AC.
+4. Si una candidata experimental anterior escribió ya en la base de 1.3.1, esta separación no deshace esa escritura. Conserva esa base. Exporta desde la versión que puede leerla y restaura la copia en el espacio de desarrollo. Para 1.3.1 utiliza una copia tomada antes de esa escritura, en un origen limpio si hace falta.
+
+El flujo de CI activa RHY_VERIFY_STABLE_COMPAT=1. La prueba extrae las fuentes estables del SHA público fijado y utiliza solo registros sintéticos. Se puede reproducir en un clon con ambos commits, Node y tar.

@@ -29,6 +29,7 @@ export interface AcResult {
     parameterSensitivity: 'ordinary' | 'high';
     parameterRoundoffIndicator: number;
     unresolvedVoltages: Set<number>;
+    voltageUncertainty: Map<number, number>;
     unresolvedBranchVoltages: Set<string>;
     unresolvedBranchCurrents: Set<string>;
     powerRelativeUncertainty: Map<string, number>;
@@ -200,6 +201,7 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
   };
   let parameterRoundoffIndicator = 0;
   const unresolvedVoltages = new Set<number>();
+  const voltageUncertainty = new Map<number, number>([[0, 0]]);
   const unresolvedBranchVoltages = new Set<string>();
   const unresolvedBranchCurrents = new Set<string>();
   const powerRelativeUncertainty = new Map<string, number>();
@@ -223,7 +225,9 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
     return Number.isFinite(ratio) ? ratio : Infinity;
   };
   nodeIds.forEach((id, i) => {
-    const sensitivity = assess(relativeResponse(i, undefined, voltages.get(id)!), voltageScale.get(id) ?? 0,
+    const response = relativeResponse(i, undefined, voltages.get(id)!);
+    voltageUncertainty.set(id, response.uncertainty);
+    const sensitivity = assess(response, voltageScale.get(id) ?? 0,
       () => unresolvedVoltages.add(id));
     parameterRoundoffIndicator = Math.max(parameterRoundoffIndicator, sensitivity);
   });
@@ -249,7 +253,7 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
     diagnostics: {
       balancedCondition: solved.conditionEstimate,
       parameterSensitivity: parameterRoundoffIndicator > 1e-7 ? 'high' : 'ordinary',
-      parameterRoundoffIndicator, unresolvedVoltages, unresolvedBranchVoltages, unresolvedBranchCurrents,
+      parameterRoundoffIndicator, voltageUncertainty, unresolvedVoltages, unresolvedBranchVoltages, unresolvedBranchCurrents,
       powerRelativeUncertainty, relativeKcl, relativeVoltageResidual: voltageResidual, relativePowerImbalance,
     },
   };

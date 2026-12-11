@@ -2,7 +2,10 @@ import { editorGeometryError, inspectEditorGeometry } from '../core/model/geomet
 import { abs } from '../core/math/acLinear.ts';
 import { analyzeAcCircuit, type AcCircuitReport } from '../core/math/acCircuit.ts';
 import { AC_EXAMPLES, createAcExample, isAc, isAcOnly, isSinusoidalSource } from '../core/model/ac.ts';
+import { mountAcFrequencyPanel } from './panels/AcFrequencyPanel.ts';
+import { getComponentTerminalSpecs, getLogicalPolarityOrder, hasPolarity } from '../core/model/terminals.ts';
 import { acCsv, acPanelHtml } from './panels/AcPanel.ts';
+import { version as appVersion } from '../../package.json';
 import { PRODUCT_NAME } from '../branding.ts';
 import { generateResolution, type ResolutionMethodId, type ResolutionReport } from '../core/math/stepGenerator.ts';
 import { cloneDiagram, createEmptyDiagram, generateUuid } from '../core/model/factory.ts';
@@ -32,11 +35,11 @@ import { renderTablePanel } from './panels/TablePanel.ts';
 import { renderToolsPanel } from './panels/ToolsPanel.ts';
 
 export type WorkMode = 'lab' | 'exercise' | 'guided' | 'exam' | 'library' | 'tools';
-export type RightTab = 'steps' | 'table' | 'mode_panel' | 'diagnostics';
+export type RightTab = 'steps' | 'table' | 'mode_panel' | 'diagnostics' | 'frequency';
 
 type SaveOptions = { forceOverwrite?: boolean; snapshotLabel?: string };
 
-const EMERGENCY_SESSION_KEY = 'ohmnia_emergency_draft_v1';
+const EMERGENCY_SESSION_KEY = 'rheolyra_1_4_development_emergency';
 
 function esc(s: string): string {
   return s
@@ -55,6 +58,7 @@ export class OhmniaLabApp {
   private report!: ResolutionReport;
   private acReport: AcCircuitReport | null = null;
   private analysisFrame: number | null = null;
+  private stopFrequencyPanel: (() => void) | null = null;
   private mode: WorkMode = 'lab';
   private rightTab: RightTab = 'steps';
   private theme: 'dark' | 'light' = 'dark';
@@ -238,13 +242,25 @@ export class OhmniaLabApp {
       voltage: analysis.result.diagnostics.unresolvedBranchVoltages.has(row.id) ? undefined : abs(row.voltage),
       current: analysis.result.diagnostics.unresolvedBranchCurrents.has(row.id) ? undefined : abs(row.current),
     }] as const) : [];
-    this.canvas?.setAcMeters(new Map(readings));
+    this.canvas?.setAcMeters(new Map(readings), analysis.netlist.terminalToNode);
+  }
+
+  private unmountFrequencyPanel(): void {
+    this.stopFrequencyPanel?.();
+    this.stopFrequencyPanel = null;
   }
 
   private updateDomainControls(): void {
     const ac = isAc(this.diagram);
     const domain = this.root.querySelector<HTMLSelectElement>('#analysis-domain');
     if (domain) domain.value = ac ? 'ac' : 'dc';
+    const analysis = this.root.querySelector<HTMLButtonElement>('[data-rtab="frequency"]');
+    if (analysis) analysis.hidden = !ac;
+    if (!ac && this.rightTab === 'frequency') {
+      this.rightTab = 'steps';
+      this.root.querySelector('[data-rtab="steps"]')?.classList.add('is-active');
+      analysis?.classList.remove('is-active');
+    }
     const frequency = this.root.querySelector<HTMLInputElement>('#ac-frequency');
     if (frequency) frequency.value = String(this.diagram.acFrequencyHz ?? 50);
     const scope = this.root.querySelector<HTMLElement>('#ac-settings');
@@ -607,7 +623,8 @@ export class OhmniaLabApp {
       <div class="app-shell">
         <header class="topbar">
           <div class="brand-group">
-            <div class="brand-badge"><span class="brand-dot"></span> ${PRODUCT_NAME.toUpperCase()}</div>
+            <div class="brand-badge" title="Versión ${appVersion} · biblioteca de desarrollo"><span class="brand-dot"></span> ${PRODUCT_NAME.toUpperCase()}</div>
+            <small class="dev-version">${appVersion}</small>
             <input class="project-name-input" id="project-name-in" value="${esc(this.diagram.name)}" aria-label="Nombre del circuito"/>
             <span class="save-pill" id="save-status-pill"></span>
           </div>
@@ -759,6 +776,7 @@ export class OhmniaLabApp {
   }
 
   private renderMainArea(): void {
+    this.unmountFrequencyPanel();
     const main = this.root.querySelector('#main-workbench') as HTMLElement;
     if (!main) return;
 
@@ -918,6 +936,7 @@ export class OhmniaLabApp {
               : ''
           }
           <button class="mode-btn ${this.rightTab === 'diagnostics' ? 'is-active' : ''}" data-rtab="diagnostics">Diagnósticos</button>
+          <button class="mode-btn ${this.rightTab === 'frequency' ? 'is-active' : ''}" data-rtab="frequency" hidden>Fasores y Bode</button>
         </div>
         <div class="subpanel-body" id="right-subpanel"></div>
       </section>
@@ -1150,6 +1169,10 @@ export class OhmniaLabApp {
       comp.type === 'inductor' ? 'inductance' :
       comp.type === 'voltage_source' || comp.type === 'ac_voltage_source' ? 'voltage' : 'current';
     const displayVal = hasNumericVal ? formatQuantity(comp.value, kind).full : '';
+    const reference = this.acReport?.netlist.branches.find(branch => branch.component.id === comp.id);
+    const order = getLogicalPolarityOrder(comp);
+    const terminals = getComponentTerminalSpecs(comp.type, comp.polarityFlipped);
+    const terminalName = (id: string) => terminals.find(terminal => terminal.id === id)?.label ?? id;
     const edit = (change: (component: CircuitComponent) => void) => this.canvas?.commitMutation(diagram => {
       const component = diagram.components.find(item => item.id === comp.id);
       if (component) change(component);
@@ -1184,10 +1207,13 @@ export class OhmniaLabApp {
           <label>Acciones</label>
           <div style="display:flex;gap:4px">
             <button class="btn" id="insp-rot">Rotar</button>
-            <button class="btn" id="insp-pol">Pol.</button>
+            <button class="btn" id="insp-pol" ${hasPolarity(comp.type) ? '' : 'disabled'}>Pol.</button>
           </div>
         </div>
       </div>
+      ${reference ? '<p class="ac-reference">A (borne ' + esc(terminalName(order.posTerminalId)) + ') = N' +
+        reference.nodeA + ' · B (borne ' + esc(terminalName(order.negTerminalId)) + ') = N' + reference.nodeB +
+        ' · V = Vₐ − Vᵦ · I de A a B</p>' : ''}
       <div id="insp-err" role="alert" style="font-size:11.5px;color:var(--accent-red);margin-top:4px"></div>
     `;
 
@@ -1202,10 +1228,12 @@ export class OhmniaLabApp {
       const parsed = parseValueWithUnit(raw, kind);
       const errEl = bar.querySelector('#insp-err')!;
       if (!parsed.ok) {
+        (ev.target as HTMLInputElement).value = displayVal;
         errEl.textContent = parsed.error;
         return;
       }
       if ((passive && parsed.value <= 0) || (sinusoidal && parsed.value < 0)) {
+        (ev.target as HTMLInputElement).value = displayVal;
         errEl.textContent = comp.type === 'resistor' ? 'La resistencia debe ser mayor que 0 Ω.' :
           passive ? 'El valor debe ser mayor que cero.' : 'La magnitud RMS no puede ser negativa.';
         return;
@@ -1220,6 +1248,7 @@ export class OhmniaLabApp {
     bar.querySelector('#insp-phase')?.addEventListener('change', (ev) => {
       const value = parseNumericToken((ev.target as HTMLInputElement).value);
       if (value === null) {
+        (ev.target as HTMLInputElement).value = String(comp.phaseDeg ?? 0);
         bar.querySelector('#insp-err')!.textContent = 'Introduce una fase finita en grados.';
         return;
       }
@@ -1262,6 +1291,7 @@ export class OhmniaLabApp {
   }
 
   private renderRightSubpanel(): void {
+    this.unmountFrequencyPanel();
     if (this.analysisFrame !== null) {
       const host = this.root.querySelector('#right-subpanel');
       if (host) host.innerHTML = '<p role="status">Actualizando resultados…</p>';
@@ -1271,7 +1301,8 @@ export class OhmniaLabApp {
     if (!body) return;
 
     if (this.acReport) {
-      body.innerHTML = acPanelHtml(this.acReport, this.rightTab);
+      if (this.rightTab === 'frequency') this.stopFrequencyPanel = mountAcFrequencyPanel(body, this.diagram, this.acReport);
+      else body.innerHTML = acPanelHtml(this.acReport, this.rightTab);
       return;
     }
 

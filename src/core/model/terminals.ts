@@ -82,11 +82,16 @@ export function getWorldTerminals(component: CircuitComponent): WorldTerminal[] 
   });
 }
 
+export function hasPolarity(type: ComponentType): boolean {
+  return type === 'voltage_source' || type === 'current_source' || type === 'ac_voltage_source' ||
+    type === 'ac_current_source' || type === 'voltmeter' || type === 'ammeter';
+}
+
 /**
  * Returns the logical positive/entry terminal index [posIdx, negIdx] considering polarityFlipped.
  */
 export function getLogicalPolarityOrder(component: CircuitComponent): { posTerminalId: string; negTerminalId: string } {
-  if (component.polarityFlipped) {
+  if (hasPolarity(component.type) && component.polarityFlipped) {
     return { posTerminalId: 'b', negTerminalId: 'a' };
   }
   return { posTerminalId: 'a', negTerminalId: 'b' };
