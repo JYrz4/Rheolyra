@@ -1165,7 +1165,7 @@ export class OhmniaLabApp {
           hasNumericVal
             ? `
           <div class="field-group">
-            <label for="insp-val">${sinusoidal ? 'Magnitud RMS y unidad' : 'Valor y unidad'}</label>
+            <label for="insp-val">${sinusoidal ? 'Magnitud RMS y unidad' : kind === 'capacitance' ? 'Capacidad y unidad (ej. 10 µF)' : kind === 'inductance' ? 'Inductancia y unidad (ej. 100 mH)' : 'Valor y unidad (ej. 1,5 kΩ)'}</label>
             <input class="input-ctrl" id="insp-val" value="${esc(displayVal)}" aria-describedby="insp-err"/>
           </div>`
             : comp.type === 'switch'
@@ -1206,7 +1206,8 @@ export class OhmniaLabApp {
         return;
       }
       if ((passive && parsed.value <= 0) || (sinusoidal && parsed.value < 0)) {
-        errEl.textContent = passive ? 'El valor debe ser mayor que cero.' : 'La magnitud RMS no puede ser negativa.';
+        errEl.textContent = comp.type === 'resistor' ? 'La resistencia debe ser mayor que 0 Ω.' :
+          passive ? 'El valor debe ser mayor que cero.' : 'La magnitud RMS no puede ser negativa.';
         return;
       }
       errEl.textContent = '';
