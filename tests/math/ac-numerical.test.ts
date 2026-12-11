@@ -10,6 +10,7 @@ it('H1: accepts the 21-node reference network and matches the rational oracle', 
     error = Math.max(error, Math.hypot(actual.re - re, actual.im - im));
     scale = Math.max(scale, Math.hypot(re, im));
   }
+  console.info('H1: relative voltage norm error =', error / scale);
   expect(error / scale).toBeLessThan(1e-9);
 });
 
@@ -20,6 +21,7 @@ it('H2: resolves the small series drop and current against Ohm’s law', () => {
     { id: 'rl', type: 'resistor', nodeA: 2, nodeB: 0, value: 1e11 },
   ], 50);
   const reference = 1 / (1e11 + 1e-3);
+  console.info('H2: relative series current error =', Math.abs(result.branches[1]!.current.re / reference - 1));
   for (const branch of result.branches.slice(1)) {
     expect(Math.hypot(branch.current.re / reference - 1, branch.current.im / reference)).toBeLessThan(1e-9);
   }
@@ -36,5 +38,6 @@ it('H3: flags extreme parallel resonance despite a well scaled linear system', (
   // Rational reference for the exact IEEE-754 input frequency with high precision π.
   const oracleError = Math.hypot(voltage.re - 3.954e9, voltage.im + 4.889e9) / Math.hypot(3.954e9, 4.889e9);
   console.info('H3: relative voltage discrepancy versus reference =', oracleError);
-  expect(result).toHaveProperty('diagnostics.parameterSensitivity', 'high');
+  expect(result.diagnostics.parameterSensitivity).toBe('high');
+  expect(result.diagnostics.balancedCondition).toBeCloseTo(1, 12);
 });

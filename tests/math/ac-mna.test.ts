@@ -19,7 +19,7 @@ function conservation(branches: AcBranch[], frequency: number) {
   }
   for (const current of sum.values()) near(current, 0, 0);
   near(result.totalPower, 0, 0);
-  expect(Number.isFinite(result.maxResidual)).toBe(true);
+  expect(result.diagnostics.relativeKcl).toBeLessThan(1e-9);
   return result;
 }
 

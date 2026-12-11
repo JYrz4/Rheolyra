@@ -186,7 +186,7 @@ export function renderToolsPanel(container: HTMLElement): void {
       const r = number('#ac-r');
       const result = solveSeriesAc(r, number('#ac-l'), number('#ac-c'), number('#ac-f'), number('#ac-v'));
       const fmt = (value: number) => value.toPrecision(5);
-      output.textContent = 'XL = ' + fmt(result.xl) + ' Ω; XC = ' + fmt(result.xc) + ' Ω; Z = ' + fmt(r) + ' + j(' + fmt(result.x) + ') Ω; |Z| = ' + fmt(result.magnitude) + ' Ω. I = ' + fmt(result.current) + ' A RMS ∠ ' + fmt(result.phaseDeg) + '°. P = ' + fmt(result.active) + ' W; Q = ' + fmt(result.reactive) + ' var; S = ' + fmt(result.apparent) + ' VA; factor de potencia = ' + fmt(result.powerFactor) + '. ' + (result.resonanceHz === null ? 'Sin resonancia LC.' : 'Resonancia ideal: ' + fmt(result.resonanceHz) + ' Hz.');
+      output.textContent = 'XL = ' + fmt(result.xl) + ' Ω; XC = ' + fmt(result.xc) + ' Ω; Z = ' + fmt(r) + ' + j(' + fmt(result.x) + ') Ω; |Z| = ' + fmt(result.magnitude) + ' Ω. I = ' + fmt(result.current) + ' A RMS ∠ ' + fmt(result.phaseDeg) + '°. P = ' + fmt(result.active) + ' W; Q = ' + fmt(result.reactive) + ' var; S = ' + fmt(result.apparent) + ' VA; factor de potencia = ' + fmt(result.powerFactor) + '. ' + (result.resonanceHz === null ? 'Sin resonancia LC.' : 'Resonancia ideal: ' + fmt(result.resonanceHz) + ' Hz.') + (result.sensitive ? ' Aviso: la respuesta es muy sensible a pequeñas variaciones cerca de resonancia.' : '');
     } catch (error) {
       output.textContent = error instanceof Error ? error.message : 'No se pudo calcular.';
     }
