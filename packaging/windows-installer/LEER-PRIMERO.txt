@@ -1,0 +1,19 @@
+RHEOLYRA 1.4.0 — INSTALADOR DE PRUEBA PARA WINDOWS x64
+
+Contiene el mismo código de aplicación que el commit 5252df92 de la rama
+development/1.4.0. El lanzador y el instalador son propios de esta prueba.
+
+Instalación para el usuario actual, sin administrador. Busca Rheolyra (prueba)
+en Inicio. Se abre en tu navegador predeterminado en http://127.0.0.1:5184/
+No necesitas instalar Node.js, npm ni usar PowerShell. Mantén abierta la
+ventana de Rheolyra para que siga funcionando. Pulsa Intro para cerrarla.
+
+El puerto 5184 es el mismo que usa la copia de prueba previa. Cierra primero
+el servidor npm de aquella copia, si sigue abierto. Tanto el perfil del
+navegador como el puerto deben coincidir para recuperar ejercicios previos.
+La versión estable usa otro puerto. Desinstalar no borra el perfil ni la
+biblioteca del navegador. Antes de migrar datos reales, exporta una copia.
+
+Es un candidato privado, no una publicación. El instalador no lleva firma
+de editor. Si Windows o la política del equipo impiden abrirlo, no relajes
+la protección. La suma SHA-256 solo comprueba que es esta copia concreta.
