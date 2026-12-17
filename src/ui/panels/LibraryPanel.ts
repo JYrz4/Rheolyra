@@ -1,4 +1,5 @@
 import { PRODUCT_NAME } from '../../branding.ts';
+import { isAc } from '../../core/model/ac.ts';
 import type { CircuitDiagram } from '../../core/model/types.ts';
 import type { DraftRecord, SnapshotRecord, StoredProjectRecord, TrashRecord } from '../../persistence/types.ts';
 import { buildCuratedExamples } from '../../tools/academicContent.ts';
@@ -73,7 +74,7 @@ export function renderLibraryPanel(
               </p>
               <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
                 <button class="btn btn-primary" data-open-proj="${esc(p.id)}">Abrir en laboratorio</button>
-                <button class="btn" data-open-proj-exam="${esc(p.id)}">Modo examen</button>
+                ${isAc(p.diagram) ? '' : `<button class="btn" data-open-proj-exam="${esc(p.id)}">Modo examen</button>`}
                 <button class="btn btn-danger" data-trash-proj="${esc(p.id)}">Mover a papelera</button>
               </div>
             </div>
@@ -178,9 +179,14 @@ export function renderLibraryPanel(
     });
   });
 
-  container.querySelector('[data-action="lib-search"]')?.addEventListener('input', (ev) => {
-    callbacks.onStateChange({ ...state, searchQuery: (ev.target as HTMLInputElement).value });
+  const search = container.querySelector<HTMLInputElement>('[data-action="lib-search"]');
+  const updateQuery = () => {
+    if (search) callbacks.onStateChange({ ...state, searchQuery: search.value });
+  };
+  search?.addEventListener('input', (ev) => {
+    if (!ev.isComposing) updateQuery();
   });
+  search?.addEventListener('compositionend', updateQuery);
   container.querySelector('[data-action="lib-diff"]')?.addEventListener('change', (ev) => {
     callbacks.onStateChange({
       ...state,

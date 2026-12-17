@@ -57,6 +57,7 @@ const SAFE_ID_REGEX = /^[a-zA-Z0-9_.:-]{1,128}$/;
 
 const VALID_TYPES = new Set<ComponentType>([
   'resistor',
+  'capacitor', 'inductor', 'ac_voltage_source', 'ac_current_source',
   'voltage_source',
   'current_source',
   'switch',
@@ -98,6 +99,10 @@ export function migrateDiagramPayload(raw: unknown, options: { legacyName?: bool
     throw new Error(`La descripción excede el límite de ${MAX_DESC_LEN} caracteres.`);
   }
 
+  const frequency = obj.acFrequencyHz;
+  if (frequency !== undefined && (typeof frequency !== 'number' || !Number.isFinite(frequency) || frequency <= 0)) {
+    throw new Error('Frecuencia AC inválida.');
+  }
   const components = validateComponents(obj.components);
   const wires = validateWires(obj.wires);
   const junctions = validateJunctions(obj.junctions);
@@ -117,6 +122,7 @@ export function migrateDiagramPayload(raw: unknown, options: { legacyName?: bool
     schemaVersion: Math.max(version, CURRENT_SCHEMA_VERSION),
     name: nameRaw,
     description: typeof obj.description === 'string' ? obj.description : undefined,
+    acFrequencyHz: frequency,
     standard: obj.standard === 'ANSI' ? 'ANSI' : 'IEC',
     components,
     wires,
@@ -169,6 +175,10 @@ function validateComponents(raw: unknown): CircuitComponent[] {
     if (typeof c.value !== 'number' || !Number.isFinite(c.value)) {
       throw new Error(`Valor numérico inválido en ${c.designator}.`);
     }
+    const phase = c.phaseDeg;
+    if (phase !== undefined && (typeof phase !== 'number' || !Number.isFinite(phase))) {
+      throw new Error('Fase AC inválida.');
+    }
     const rot = c.rotation === 0 || c.rotation === 90 || c.rotation === 180 || c.rotation === 270 ? c.rotation : 0;
     return {
       id,
@@ -180,6 +190,7 @@ function validateComponents(raw: unknown): CircuitComponent[] {
       polarityFlipped: Boolean(c.polarityFlipped),
       value: c.value,
       displayUnit: typeof c.displayUnit === 'string' && c.displayUnit.length <= 16 ? c.displayUnit : '',
+      phaseDeg: phase,
       closed: typeof c.closed === 'boolean' ? c.closed : undefined,
       known: validateKnownOverrides(c.known),
       unknownTarget:

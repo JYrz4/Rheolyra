@@ -7,7 +7,7 @@ import { compactLongNumbers, formatDidacticQuantity, formatDidacticNumber, state
 
 /** What each method does and when a student should pick it. */
 export const METHOD_HELP: Record<ResolutionMethodId, string> = {
-  auto: `${PRODUCT_NAME} elige el método más didáctico que el circuito admite: reducción serie-paralelo si es posible y, si no, MNA.`,
+  auto: `${PRODUCT_NAME} elige el método más didáctico que el circuito admite: reducción serie-paralelo si es posible; si no, aplica el método general que admite el circuito.`,
   series_parallel: 'Agrupa resistencias en serie y en paralelo hasta una resistencia equivalente y vuelve atrás con la ley de Ohm. Solo sirve con una fuente y sin puentes.',
   nodal: 'Escribe la ley de corrientes (KCL) en cada nodo respecto a la referencia. Una fuente de tensión entre dos nodos forma un supernodo.',
   mesh: 'Asigna una corriente a cada malla y aplica la ley de tensiones (KVL). Conviene en circuitos planos con fuentes de tensión.',
@@ -119,10 +119,10 @@ export function renderStepsPanel(
       ? `
         <div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">
           <span style="font-size:11.5px;color:var(--text-muted)">Terminales (A, B):</span>
-          <select class="input-ctrl" style="width:auto" data-action="th-a">
+          <select class="input-ctrl" style="width:auto" data-action="th-a" aria-label="Terminal A de Thévenin">
             ${nodes.map((n) => `<option value="${n.id}" ${n.id === state.theveninNodes[0] ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}
           </select>
-          <select class="input-ctrl" style="width:auto" data-action="th-b">
+          <select class="input-ctrl" style="width:auto" data-action="th-b" aria-label="Terminal B de Thévenin">
             ${nodes.map((n) => `<option value="${n.id}" ${n.id === state.theveninNodes[1] ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}
           </select>
         </div>
@@ -167,7 +167,12 @@ export function renderStepsPanel(
         state.guidedMode && sec.whyNote
           ? `<div class="why-box"><strong>¿Por qué se aplica?</strong> ${esc(sec.whyNote)}</div>`
           : '';
-      const latexHtml = paged(sec.latexBlocks, (tex) => `<div class="katex-block">${renderLatex(shownTex(tex))}</div>`, 'Ver ecuaciones', 12);
+      const mathBlock = (tex: string) => '<div class="katex-block">' + renderLatex(shownTex(tex)) + '</div>';
+      const split = sec.reopenBlockStart ?? sec.latexBlocks.length;
+      const latexHtml = paged(sec.latexBlocks.slice(0, split), mathBlock, 'Ver ecuaciones', 12);
+      const reopenHtml = split < sec.latexBlocks.length
+        ? '<h4>Volver a las ramas originales</h4>' + paged(sec.latexBlocks.slice(split), mathBlock, 'Ver cálculos de cada rama', 12) : '';
+
       const bullet = (value: string) => `<li style="margin-bottom:3px">${esc(shownText(value))}</li>`;
       const bulletsHtml = sec.bullets.length <= 16
         ? `<ul>${sec.bullets.map(bullet).join('')}</ul>`
@@ -176,6 +181,10 @@ export function renderStepsPanel(
         <p>Reducción ${step.kind === 'parallel' ? 'en paralelo' : 'en serie'}:
           <strong>${esc(step.resultLabel)}</strong> ≈
           ${esc(shownText(formatDidacticQuantity(step.resultResistance, 'resistance').full))}</p>
+        <p>${step.kind === 'parallel' ? 'Las ramas comparten los dos nodos.' : 'El nodo intermedio no tiene otra derivación.'}</p>
+        <details><summary>Ver circuito antes de reducir</summary>
+          ${renderReductionSnapshotSvg(step, report.seriesParallel?.sourceLabel, report.seriesParallel?.sourceType, true)}
+        </details>
         ${renderReductionSnapshotSvg(step, report.seriesParallel?.sourceLabel, report.seriesParallel?.sourceType)}
       </div>`, 'Ver esquemas de reducción', 1, 4);
 
@@ -214,6 +223,7 @@ export function renderStepsPanel(
           ${whyHtml}
           ${latexHtml}
           ${snapshotsHtml}
+          ${reopenHtml}
           ${matrixHtml}
           ${bulletsHtml}
         </section>

@@ -18,6 +18,10 @@ export interface ReductionStep {
   resultLabel: string;
   resultResistance: number;
   operandLabels: string[];
+  operandIds: string[];
+  resultId: string;
+  beforeSnapshotEdges: ReductionEdge[];
+  sharedNode?: number;
   operandResistances: number[];
   formulaLatex: string;
   substitutionLatex: string;
@@ -122,14 +126,27 @@ export function analyzeSeriesParallel(
 
   // Collect resistor edges on contracted nodes
   let edges: ReductionEdge[] = [];
+  const designatorCounts = new Map<string, number>();
+  for (const {component} of netlist.branches) {
+    if (component.type !== 'resistor') continue;
+    const key = component.designator.toUpperCase();
+    designatorCounts.set(key, 1 + (designatorCounts.get(key) ?? 0));
+  }
+  const occurrences = new Map<string, number>();
   for (const br of netlist.branches) {
     if (br.component.type !== 'resistor') continue;
     const na = uf.find(br.nodeA);
     const nb = uf.find(br.nodeB);
     if (na === nb) continue; // Shorted resistor carries 0V
+    const designator = br.component.designator;
+    const key = designator.toUpperCase();
+    const ordinal = 1 + (occurrences.get(key) ?? 0);
+    occurrences.set(key, ordinal);
+    const label = (designatorCounts.get(key) ?? 0) > 1 ? designator + ' [' + ordinal + ']'
+      : key === 'RT' ? designator + ' (componente)' : designator;
     edges.push({
       id: br.component.id,
-      label: br.component.designator,
+      label,
       nodeA: na,
       nodeB: nb,
       resistance: br.component.value,
@@ -181,9 +198,9 @@ export function analyzeSeriesParallel(
   };
   const makeSnapshot = (removed: string[], added: ReductionEdge) => {
     const through = changes.push({ removed, added });
-    return () => {
+    return (before = false) => {
       const current = new Map(initialEdges.map((edge) => [edge.id, edge]));
-      for (let i = 0; i < through; i++) {
+      for (let i = 0; i < through - (before ? 1 : 0); i++) {
         const change = changes[i]!;
         for (const id of change.removed) current.delete(id);
         current.set(change.added.id, change.added);
@@ -193,12 +210,30 @@ export function analyzeSeriesParallel(
   };
 
   // Helper to build neat subscript name like R23 for R2 and R3, or Req1 if many
-  const makeEqLabel = (labels: string[]): string => {
-    const nums = labels.map((l) => l.replace(/^R/i, ''));
-    if (labels.length <= 3 && nums.every((s) => /^\d+$/.test(s))) {
-      return `R_{${nums.join('')}}`;
+  const classroomSize = netlist.branches.length <= 30;
+  const resistorNames = new Map(classroomSize ? initialEdges.map(edge => [edge.id, [edge.label]]) : []);
+  const usedLabels = new Set(classroomSize ? initialEdges.map(edge => edge.label.replace(/[^a-z0-9]/gi, '').toLowerCase()) : []);
+  const makeEqLabel = (group: ReductionEdge[]): string => {
+    if (!classroomSize) {
+      const nums = group.map(e => e.label.replace(/[{}]/g, '').replace(/^R/i, ''));
+      return group.length <= 3 && nums.every(n => /^\d+$/.test(n)) ? 'R_{' + nums.join('') + '}' : 'R_{eq' + eqCounter++ + '}';
     }
-    return `R_{eq${eqCounter++}}`;
+    const parts = group.flatMap(edge => resistorNames.get(edge.id) ?? [edge.label]);
+    const nums = parts.map(l => l.replace(/^R/i, ''));
+    if (parts.length <= 4 && nums.every(n => /^\d$/.test(n))) {
+      const digits = [...nums].sort().join('');
+      if (!usedLabels.has('r' + digits)) {
+        usedLabels.add('r' + digits);
+        return 'R_{' + digits + '}';
+      }
+    }
+    let next: string;
+    do { next = 'eq' + eqCounter++; } while (usedLabels.has('r' + next));
+    usedLabels.add('r' + next);
+    return 'R_{' + next + '}';
+  };
+  const rememberOperands = (edge: ReductionEdge) => {
+    if (classroomSize) resistorNames.set(edge.id, (edge.children ?? []).flatMap(id => resistorNames.get(id) ?? []));
   };
 
   let progress = true;
@@ -220,7 +255,7 @@ export function analyzeSeriesParallel(
       if (group.length >= 2) {
         const invSum = group.reduce((acc, g) => acc + 1 / g.resistance, 0);
         const rEq = 1 / invSum;
-        const label = makeEqLabel(group.map((g) => g.label.replace(/[{}]/g, '')));
+        const label = makeEqLabel(group);
         const cleanLabel = label.replace(/[{}]/g, '');
 
         const symTerms = group.map((g) => `\\frac{1}{${formatLatexText(g.label)}}`).join(' + ');
@@ -238,6 +273,7 @@ export function analyzeSeriesParallel(
           children: group.map((g) => g.id),
         };
 
+        rememberOperands(newEdge);
         const groupIds = new Set(group.map((g) => g.id));
         edges = [...edges.filter((e) => !groupIds.has(e.id)), newEdge];
 
@@ -247,6 +283,9 @@ export function analyzeSeriesParallel(
           resultLabel: cleanLabel,
           resultResistance: rEq,
           operandLabels: group.map((g) => g.label),
+          operandIds: [...groupIds],
+          resultId: newEdge.id,
+          get beforeSnapshotEdges() { return snapshot(true); },
           operandResistances: group.map((g) => g.resistance),
           formulaLatex: `\\frac{1}{${label}} = ${symTerms}`,
           substitutionLatex: `\\frac{1}{${label}} \\approx ${numTerms}`,
@@ -281,7 +320,7 @@ export function analyzeSeriesParallel(
       const cleanLabel =
         remainingCount === 0
           ? 'Rt'
-          : makeEqLabel([e1.label.replace(/[{}]/g, ''), e2.label.replace(/[{}]/g, '')]).replace(/[{}]/g, '');
+          : makeEqLabel([e1, e2]).replace(/[{}]/g, '');
       const texLabel = cleanLabel === 'Rt' ? 'R_t' : formatLatexText(cleanLabel);
 
       const newEdge: ReductionEdge = {
@@ -294,6 +333,7 @@ export function analyzeSeriesParallel(
         children: [e1.id, e2.id],
       };
 
+      rememberOperands(newEdge);
       edges = [...edges.filter((e) => e.id !== e1.id && e.id !== e2.id), newEdge];
 
       const snapshot = makeSnapshot([e1.id, e2.id], newEdge);
@@ -302,6 +342,10 @@ export function analyzeSeriesParallel(
         resultLabel: cleanLabel,
         resultResistance: rEq,
         operandLabels: [e1.label, e2.label],
+        operandIds: [e1.id, e2.id],
+        resultId: newEdge.id,
+        sharedNode: node,
+        get beforeSnapshotEdges() { return snapshot(true); },
         operandResistances: [e1.resistance, e2.resistance],
         formulaLatex: `${texLabel} = ${formatLatexText(e1.label)} + ${formatLatexText(e2.label)}`,
         substitutionLatex: `${texLabel} \\approx ${formatDidacticLatexQuantity(e1.resistance, 'resistance')} + ${formatDidacticLatexQuantity(e2.resistance, 'resistance')}`,

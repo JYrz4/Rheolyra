@@ -2,13 +2,17 @@
 
 [English](README.md) · [Contribuir](CONTRIBUTING.md#contribuir) · [Seguridad](SECURITY.md#comunicación-privada-de-vulnerabilidades)
 
-Rheolyra es un laboratorio de navegador sin conexión para dibujar y resolver circuitos lineales de corriente continua. Explica los resultados mediante reducción serie/paralelo, análisis por nodos y mallas, superposición y equivalentes de Thévenin y Norton. Los modos guiado, ejercicio y examen usan el mismo editor.
+Rheolyra es un laboratorio de navegador sin conexión para dibujar y resolver circuitos lineales DC y circuitos AC sinusoidales en régimen permanente. El laboratorio DC incluye métodos académicos, aprendizaje guiado, ejercicios y exámenes. En AC incorpora componentes reactivos, fasores RMS, sondas diferenciales, barridos lineales o logarítmicos y diagramas de Bode.
 
-![Rheolyra muestra los cálculos de un circuito de 12 V](docs/screenshots/02-mandatory-12v-step-by-step.png)
+**Rheolyra 1.4.0** · [Notas de publicación](docs/RELEASE-1.4.0.md#español) · [Registro de cambios](CHANGELOG.md) · [Guía de corriente alterna](docs/AC-EXPERIMENTAL.md).
+
+![Diagramas de Bode de módulo y fase junto a un filtro RC en el editor](docs/screenshots/12-ac-bode.png)
+
+[Ejemplo DC resuelto](docs/screenshots/02-mandatory-12v-step-by-step.png) · [Vista de fasores AC](docs/screenshots/11-ac-phasors.png)
 
 ## Abrir la aplicación
 
-**Distribución.** La primera publicación contiene únicamente código fuente. El portátil Windows sigue un proceso separado de mantenimiento.
+**Distribución.** Rheolyra 1.4.0 se distribuye como código fuente. Sigue las instrucciones siguientes para compilarla o ejecutarla.
 
 **Desde el código fuente.** Instala la versión de Node.js indicada en [`.node-version`](.node-version) y ejecuta estos comandos desde la raíz.
 
@@ -21,7 +25,9 @@ Abre la URL local que imprime Vite. Usa `npm run start` para servir la compilaci
 
 Los proyectos se guardan en IndexedDB, vinculados al perfil y al origen exacto del navegador. La distribución y el servidor de producción usan `http://127.0.0.1:4178`. El servidor de desarrollo utiliza el puerto 5173. Exporta una copia al cambiar de perfil, origen o equipo.
 
-Usa un perfil de navegador dedicado con datos sintéticos al probar cambios. El servidor de producción comparte el origen de la biblioteca portátil. Revisa las contribuciones externas en CI alojada antes de ejecutarlas.
+La familia 1.4 usa una biblioteca separada de 1.3.1, incluso en el mismo origen. Las versiones compatibles de desarrollo, candidata y estable 1.4 comparten biblioteca en un mismo perfil y origen. Para pasar de 1.3.1, exporta la biblioteca completa, conserva el archivo original e importa una copia en 1.4 con **Combinar**. Para volver, abre la biblioteca anterior con 1.3.1 o restaura en 1.3.1 el archivo original. Una copia de esquema 3 no reconstruye una biblioteca 1.3.1 que se haya sobrescrito previamente y carezca de copia compatible.
+
+Usa un perfil de navegador dedicado con datos sintéticos al probar cambios. Revisa las contribuciones externas en CI alojada antes de ejecutarlas.
 
 ## Desarrollar y verificar
 
@@ -36,6 +42,6 @@ Si tu distribución Linux lo requiere, instala las dependencias de sistema del n
 - [Arquitectura](docs/ARCHITECTURE.md) y [motor matemático](docs/MATHEMATICAL-ENGINE.md)
 - [Licencias e inventario de terceros](THIRD-PARTY-NOTICES.md)
 
-Rheolyra está orientado al aprendizaje con modelos ideales lineales de corriente continua. Los esquemas y los resultados pueden exportarse para usarlos fuera de la aplicación. El proyecto incluye la [licencia MIT](LICENSE) y los avisos de terceros.
+Rheolyra utiliza modelos lineales ideales. AC usa valores RMS, una frecuencia común y convenio pasivo de signos. Los barridos admiten hasta 256 muestras y dejan huecos si el motor no puede autorizar una lectura. El análisis temporal y los dispositivos no lineales quedan fuera de esta versión. Los esquemas y los resultados pueden exportarse para usarlos fuera de la aplicación. El proyecto incluye la [licencia MIT](LICENSE) y los avisos de terceros.
 
 Rheolyra se desarrolló con asistentes de programación por IA bajo la dirección del mantenedor. Antes se llamaba *Ohmnia* como nombre de trabajo, y algunos identificadores internos lo conservan por compatibilidad con bibliotecas y copias existentes. Consulta la [procedencia y el desarrollo asistido por IA](docs/PROVENANCE.md#procedencia-y-desarrollo-asistido-por-ia).

@@ -208,7 +208,7 @@ export function buildNetlist(diagram: CircuitDiagram, options: { crossings?: boo
   } else {
     // Auto-select reference node: prefer negative terminal of first voltage source, else first terminal of first component
     let refTermIdx = 0;
-    const firstVSource = diagram.components.find((c) => c.type === 'voltage_source');
+    const firstVSource = diagram.components.find((c) => c.type === 'voltage_source' || c.type === 'ac_voltage_source');
     if (firstVSource) {
       const { negTerminalId } = getLogicalPolarityOrder(firstVSource);
       const found = terminalIndexByKey.get(`${firstVSource.id}:${negTerminalId}`);

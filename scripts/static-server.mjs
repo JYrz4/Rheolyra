@@ -27,7 +27,7 @@ const MIME = {
 // The app runs entirely from its own origin; inline styles come from KaTeX and the UI.
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
-  "font-src 'self' data:", "connect-src 'none'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'",
+  "font-src 'self' data:", "worker-src 'self'", "connect-src 'none'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'",
   "form-action 'none'",
 ].join('; ');
 
@@ -44,7 +44,7 @@ export function loadVerifiedApp(appDir) {
   } catch {
     throw new Error('Faltan los metadatos de la compilación. Vuelve a extraer el paquete completo.');
   }
-  if (identity?.service !== OHMNIA_SERVICE_ID || !/^\d+\.\d+\.\d+$/.test(identity.version) || !/^[a-f0-9]{64}$/.test(identity.buildId)) {
+  if (identity?.service !== OHMNIA_SERVICE_ID || (typeof identity.version !== 'string' || identity.version.length > 64 || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/.test(identity.version)) || !/^[a-f0-9]{64}$/.test(identity.buildId)) {
     throw new Error('La identidad de la compilación no es válida.');
   }
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || Object.keys(manifest).length > 256) {

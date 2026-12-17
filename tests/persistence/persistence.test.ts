@@ -1,3 +1,5 @@
+import { createAcExample } from '../../src/core/model/ac.ts';
+import { analyzeAcCircuit } from '../../src/core/math/acCircuit.ts';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { createComponent, createEmptyDiagram, createJunction, createWire } from '../../src/core/model/factory.ts';
@@ -42,6 +44,35 @@ describe('Persistence, Cross-Tab Integrity, Crypto & Migrations', () => {
     expect(loaded!.diagram.wires).toHaveLength(2);
     expect(loaded!.diagram.junctions).toHaveLength(1);
     repo2.close();
+  });
+
+  it('round-trips an AC project, its snapshot and a draft through a library backup', async () => {
+    const source = new OhmniaRepository({ factory: new IDBFactory(), dbName: 'ac-source' });
+    const target = new OhmniaRepository({ factory: new IDBFactory(), dbName: 'ac-target' });
+    try {
+      await source.init();
+      await target.init();
+      const original = createAcExample(3);
+      original.acFrequencyHz = 123;
+      original.components[0]!.phaseDeg = -35;
+      await source.saveProject(original, { createSnapshotLabel: 'Referencia AC' });
+      const draft = structuredClone(original);
+      draft.acFrequencyHz = 987;
+      await source.saveDraft(draft, 1);
+      const backup = await source.exportBackup({ includeDrafts: true });
+      await target.restoreBackup(JSON.stringify(backup), { mode: 'merge' });
+      const reopened = (await target.getProject(original.id))!.diagram;
+      expect(reopened.acFrequencyHz).toBe(123);
+      expect(reopened.components[0]).toMatchObject({ type: 'ac_voltage_source', phaseDeg: -35 });
+      expect(reopened.wires).toEqual(original.wires);
+      expect(reopened.junctions).toEqual(original.junctions);
+      expect(analyzeAcCircuit(reopened).kind).toBe('ready');
+      expect((await target.listSnapshots())[0]!.diagram.acFrequencyHz).toBe(123);
+      expect((await target.listDrafts())[0]!.diagram.acFrequencyHz).toBe(987);
+    } finally {
+      source.close();
+      target.close();
+    }
   });
 
   it('recovers drafts after abrupt close before saving and clears draft upon commit', async () => {
@@ -182,8 +213,8 @@ describe('Persistence, Cross-Tab Integrity, Crypto & Migrations', () => {
     await repoV2.init();
     const migrated = await repoV2.getProject(dV1.id);
     expect(migrated).toBeDefined();
-    expect(migrated!.schemaVersion).toBe(2);
-    expect(migrated!.diagram.schemaVersion).toBe(2);
+    expect(migrated!.schemaVersion).toBe(3);
+    expect(migrated!.diagram.schemaVersion).toBe(3);
     expect(migrated!.diagram.components).toHaveLength(3);
     repoV2.close();
   });

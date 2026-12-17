@@ -2,11 +2,17 @@
 
 ## 1. Primer arranque y funcionamiento sin conexión
 
-1. Conserva el ZIP, el manifiesto firmado y el lanzador externo juntos. [Verifica y arranca el paquete](docs/DISTRIBUCION.md) desde una cuenta estándar.
-2. El lanzador abre el navegador en `http://127.0.0.1:4178` tras confirmar el arranque. Deja abierta la consola durante el uso y ciérrala al terminar.
-3. El código y las tipografías se sirven localmente. La biblioteca permanece en el perfil del navegador. Antes de cambiar de equipo, perfil u origen, exporta una copia desde **Copias**.
+La distribución 1.4.0 se prepara como **código fuente**, no como instalador ni paquete portátil firmado.
 
-Desde las fuentes confiables, `npm run start` imprime el mismo origen tras instalar las dependencias con `npm ci --ignore-scripts`.
+1. Usa la versión de Node.js indicada en `.node-version` e instala dependencias con `npm ci --ignore-scripts` desde la carpeta del proyecto.
+2. Para uso habitual, compila con `npm run build` y ejecuta `npm run start`. Abre la dirección que imprime el servidor (normalmente `http://127.0.0.1:4178`) y deja abierta su consola mientras trabajas. En PowerShell, usa `npm.cmd` si la política bloquea `npm.ps1`.
+3. `npm run dev` es un arranque de desarrollo en otro origen (normalmente puerto 5173). No comparte la biblioteca del servidor de producción. Antes de cambiar de equipo, perfil u origen, exporta una copia desde **Copias**.
+
+Desarrollo y servidor de producción sirven código y tipografías de forma local; la instalación inicial de dependencias requiere acceso a su registro. Si usas un paquete portátil de otra distribución, consulta su [guía de verificación](docs/DISTRIBUCION.md).
+
+En la familia 1.4, la biblioteca está separada de 1.3.1. Antes de actualizar, exporta la copia completa desde 1.3.1 y conserva el original. Consulta el [procedimiento de actualización y retorno](docs/AC-EXPERIMENTAL.md#convivencia-y-recuperación).
+
+Para trabajar en corriente alterna elige **AC · Alterna**, introduce la frecuencia común y configura las magnitudes RMS y fases de las fuentes. **Fasores y Bode** permite elegir tensiones diferenciales y corrientes de rama o ejecutar un barrido. La [guía AC](docs/AC-EXPERIMENTAL.md) explica referencias, diagnósticos y límites.
 
 ---
 
@@ -92,3 +98,14 @@ La tensión en los terminales del puerto es 21,3333 V sin añadir una carga exte
 Dibuja una fuente de 12 V y dos resistencias en serie, con tierra en el terminal negativo. Asigna a R1 un valor provisional de 500 Ω y a R2 el valor de 120 Ω. En **Resolver ejercicio**, marca R1 como incógnita e introduce en R2 una tensión conocida de 6,54545 V.
 
 La caída conocida fija la corriente de la rama en aproximadamente 54,5454 mA. El resto de la tensión de la fuente, aplicado a esa misma corriente, da R1 ≈ 100 Ω. Usa **Comprobar / Calcular incógnita** para contrastarlo. Una caída de 15 V en R2 sería incompatible con esta fuente de 12 V y dos resistencias positivas.
+
+### Circuitos mixtos: reducir y volver al circuito original
+
+En Procedimiento con el método Serie-Paralelo, lee el circuito en este orden:
+
+1. Identifica los nodos. Las ramas que comparten los dos nodos están en paralelo; dos elementos consecutivos están en serie si no sale otra rama de su unión. Cada paso permite ver el esquema antes y después de la sustitución.
+2. Reduce de dentro hacia fuera. Los equivalentes pequeños conservan los números de sus resistencias cuando el nombre no es ambiguo; el equivalente total se indica como Rₜ.
+3. Calcula la intensidad total y vuelve al esquema original. Al abrir un equivalente en serie, usa la misma intensidad para calcular la caída de cada elemento. Al abrir un paralelo, usa la misma tensión para calcular cada intensidad.
+4. Comprueba los resultados con las sumas de corrientes y las caídas de tensión. Las cifras de estos pasos son magnitudes; la tabla de resultados conserva la convención de signos del circuito.
+
+El desarrollo de vuelta se muestra para circuitos reducibles de hasta 30 ramas. Si el circuito no admite esta reducción, utiliza el método general que indica la aplicación; no fuerces una asociación serie o paralelo.

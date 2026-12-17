@@ -281,7 +281,10 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
   const netlist = 'nodes' in circuit ? circuit : buildNetlist(circuit);
   const diagnostics: CircuitDiagnostic[] = [...netlist.diagnostics];
 
-  if (netlist.nodes.length === 0 || netlist.branches.length === 0) {
+  const acInput = ('acFrequencyHz' in circuit && circuit.acFrequencyHz !== undefined) ||
+    netlist.branches.some(({ component }) => component.type === 'capacitor' || component.type === 'inductor' ||
+      component.type === 'ac_voltage_source' || component.type === 'ac_current_source');
+  if (acInput || netlist.nodes.length === 0 || netlist.branches.length === 0) {
     return {
       ok: false,
       netlist,
@@ -293,7 +296,7 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
       totalPowerAbsorbed: 0,
       conservation: null,
       diagnostics,
-      errorSummary: 'No hay suficientes componentes conectados para resolver el circuito.',
+      errorSummary: acInput ? 'Selecciona el dominio AC para resolver este circuito.' : 'No hay suficientes componentes conectados para resolver el circuito.',
     };
   }
 

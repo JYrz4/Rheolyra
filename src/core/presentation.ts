@@ -16,7 +16,7 @@ export interface PresentationPreferences {
 }
 export type PresentationFormat = PresentationPreferences | DisplayUnitPreference | 'si-exact';
 export const PRESENTATION_STORAGE_KEY = 'ohmnia_magnitude_presentation_v1';
-export const BASE_UNITS = { resistance: 'Ω', voltage: 'V', current: 'A', power: 'W', dimensionless: '' } as const;
+export const BASE_UNITS = { resistance: 'Ω', voltage: 'V', current: 'A', power: 'W', capacitance: 'F', inductance: 'H', dimensionless: '' } as const;
 
 export function presetUnits(preset: UnitPreset): PresentationPreferences['units'] {
   if (preset === 'class') return { resistance: 'Ω', voltage: 'V', current: 'mA', power: 'mW' };
@@ -142,7 +142,7 @@ export function formatPresentedQuantity(value: number | null | undefined, kind: 
     return { formattedNumber, unit: base, full: base ? `${formattedNumber} ${base}` : formattedNumber };
   }
   if (typeof format === 'string') return formatQuantity(value, kind, { unitPreference: format });
-  const pref = kind === 'dimensionless' ? 'base' : format.units[kind];
+  const pref = kind === 'dimensionless' ? 'base' : kind === 'capacitance' || kind === 'inductance' ? 'auto' : format.units[kind];
   let unit = { symbol: base as string, factor: 1 };
   if (pref === 'auto' && value !== 0) {
     const table = UNIT_OPTIONS[kind];

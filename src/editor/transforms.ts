@@ -445,6 +445,7 @@ const CORE: Record<string, [number, number]> = {
   // Half-length along the axis and half-width across it of the drawn symbol, leads excluded.
   resistor: [24, 10], switch: [16, 14], voltage_source: [16, 16], current_source: [16, 16],
   ammeter: [16, 16], voltmeter: [16, 16],
+  capacitor: [7, 12], inductor: [24, 10], ac_voltage_source: [16, 16], ac_current_source: [16, 16],
 };
 
 /** Box of the drawn symbol body, so two parts drawn on top of each other can be detected. */

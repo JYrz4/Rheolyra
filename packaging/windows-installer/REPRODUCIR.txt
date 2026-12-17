@@ -1,0 +1,26 @@
+Candidato privado. No añadir el instalador ni sus dependencias binarias a Git.
+Base: JYrz4/Rheolyra commit 5252df92eb9ecdd3877392d5c18e07b000f94d15.
+Árbol Git: 9aa2c117c3e7f2110a0c5c6975ec72554726c809.
+Build ID: f8c01159c7d09aaab817b02218a4a97d7ed62c0b7f7875072411ad208af7758b.
+
+Con Node v24.24.0, preparar la revisión con npm ci --ignore-scripts y npm run build.
+No se necesita npm en el equipo de destino. Para reconstruir, copia este directorio completo a un espacio de compilación fuera de Git.
+Coloca 'herramientas' junto a esa copia y ejecuta
+bash construir.sh /ruta/al/checkout /ruta/a/salida-nueva.
+Las herramientas de compilación no se distribuyen en este ZIP:
+- Go 1.27.5 para Linux x64, de go.dev, extraído en herramientas/go.
+- NSIS 3.11 de los paquetes firmados de Debian trixie, extraídos en herramientas/nsis.
+- node.exe (Windows x64 oficial fijado en scripts/node-runtime.json), su licencia,
+  SHASUMS256.txt, SHASUMS256.txt.sig y node-key.asc (repositorio de claves Node.js).
+El script comprueba la firma oficial y el hash de node.exe. No firma el .exe final.
+
+Verificado: compilación de lanzador PE x64 e instalador NSIS; inspección con 7-Zip
+y comparación de los 81 archivos instalados; arranque y cierre del mismo
+servidor de producción en Linux con Node fijado; apertura de Biblioteca en
+Chromium, sin solicitudes externas observadas durante esa prueba.
+
+Pendiente en Windows limpio, cuenta estándar y sin Node/npm: instalar con la
+política normal, verificar acceso directo y navegador, probar sin Internet,
+cerrar y volver a abrir un ejercicio sintético guardado, y desinstalar.
+No se ha comprobado el resultado de SmartScreen ni el arranque en Windows.
+No publicar, fusionar ni etiquetar este candidato por el hecho de compilar.

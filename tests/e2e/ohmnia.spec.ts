@@ -206,6 +206,9 @@ test.describe('Rheolyra E2E, Visual Verification & GPU-disabled Benchmark', () =
     await page.setViewportSize({ width: 390, height: 844 });
     await page.click('[data-mode="lab"]');
     await expect(page.locator('.circuit-svg')).toBeVisible();
+    const pill = await page.locator('#save-status-pill').boundingBox();
+    expect(pill).not.toBeNull();
+    expect(pill!.x + pill!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     await shot('10-mobile-responsive.png');
 
     expect(errors).toEqual([]);

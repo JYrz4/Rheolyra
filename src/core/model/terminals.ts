@@ -8,10 +8,12 @@ export function getComponentTerminalSpecs(type: ComponentType, polarityFlipped =
   switch (type) {
     case 'ground':
       return [{ id: 'gnd', label: 'GND', offsetX: 0, offsetY: -20 }];
+    case 'ac_voltage_source':
+    case 'ac_current_source':
     case 'voltage_source':
     case 'current_source': {
-      const aLabel = type === 'voltage_source' ? '+' : '→';
-      const bLabel = type === 'voltage_source' ? '−' : '←';
+      const aLabel = (type === 'voltage_source' || type === 'ac_voltage_source') ? '+' : '→';
+      const bLabel = (type === 'voltage_source' || type === 'ac_voltage_source') ? '−' : '←';
       if (!polarityFlipped) {
         return [
           { id: 'a', label: aLabel, offsetX: -40, offsetY: 0 },
@@ -80,11 +82,16 @@ export function getWorldTerminals(component: CircuitComponent): WorldTerminal[] 
   });
 }
 
+export function hasPolarity(type: ComponentType): boolean {
+  return type === 'voltage_source' || type === 'current_source' || type === 'ac_voltage_source' ||
+    type === 'ac_current_source' || type === 'voltmeter' || type === 'ammeter';
+}
+
 /**
  * Returns the logical positive/entry terminal index [posIdx, negIdx] considering polarityFlipped.
  */
 export function getLogicalPolarityOrder(component: CircuitComponent): { posTerminalId: string; negTerminalId: string } {
-  if (component.polarityFlipped) {
+  if (hasPolarity(component.type) && component.polarityFlipped) {
     return { posTerminalId: 'b', negTerminalId: 'a' };
   }
   return { posTerminalId: 'a', negTerminalId: 'b' };

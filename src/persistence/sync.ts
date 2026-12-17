@@ -4,7 +4,7 @@ export type SyncEventMessage =
   | { type: 'PROJECT_RESTORED'; projectId: string; tabId: string }
   | { type: 'BACKUP_IMPORTED'; tabId: string };
 
-const CHANNEL_NAME = 'ohmnia_sync_v1';
+const CHANNEL_NAME = 'rheolyra_1_4_development_sync';
 
 export class TabSyncBus {
   readonly tabId: string;

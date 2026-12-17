@@ -1,6 +1,7 @@
 import type { CircuitDiagram } from '../model/types.ts';
 import { formatLatexText, type DisplayUnitPreference, type QuantityKind } from '../units.ts';
 import { formatDidacticQuantity, formatDidacticLatexQuantity, formatDidacticLatexNumber, formatDidacticCurrentSubstitution, formatDidacticVoltageSubstitution, formatPresentedQuantity, formatPresentedLatexQuantity, resultConversionNote, type PresentationFormat } from '../presentation.ts';
+import { classroomTrace } from './classroomTrace.ts';
 import { analyzeMesh, type MeshTrace } from './mesh.ts';
 import { solveMNA, type MnaSolution } from './mna.ts';
 import { analyzeNodal, type NodalTrace } from './nodal.ts';
@@ -25,6 +26,7 @@ export interface ResolutionSection {
   latexBlocks: string[];
   bullets: string[];
   reductionSnapshots?: ReductionStep[];
+  reopenBlockStart?: number;
   matrixData?: {
     unknownLabels: string[];
     matrixA: number[][];
@@ -282,6 +284,8 @@ export function generateResolution(
               ? `Determina el dipolo lineal equivalente entre los terminales ${thevenin?.nodeAName ?? ''} y ${thevenin?.nodeBName ?? ''}.`
               : 'El Análisis Nodal Modificado (MNA) formula simultáneamente las ecuaciones KCL y las restricciones de ramas de tensión en un sistema lineal único.';
 
+  const classroom = chosenMethod === 'series_parallel' && compact ? classroomTrace(sp) : undefined;
+
   // 5, 6, 7: Formulas, Substitution, Intermediate operations tailored to chosenMethod
   const genFormulas: string[] = [];
   const subFormulas: string[] = [];
@@ -299,7 +303,15 @@ export function generateResolution(
         st.resultLabel === 'Rt'
           ? 'R_t'
           : st.resultLabel.replace(/^R_?(.+)$/, 'R_{$1}');
-      subFormulas.push(st.substitutionLatex);
+      if (classroom?.reopen.length && st.kind === 'parallel' && st.operandResistances.length === 2) {
+        const [r1, r2] = st.operandResistances.map(value => formatDidacticLatexQuantity(value, 'resistance'));
+        const a = formatLatexText(st.operandLabels[0]!);
+        const b = formatLatexText(st.operandLabels[1]!);
+        subFormulas.push(texResLabel + ' = \\frac{' + a + '\\cdot ' + b + '}{' + a + ' + ' + b + '}'
+          + ' \\approx \\frac{' + r1 + '\\cdot ' + r2 + '}{' + r1 + ' + ' + r2 + '}');
+      } else {
+        subFormulas.push(st.substitutionLatex);
+      }
       interLatex.push(`${st.formulaLatex} \\implies ${texResLabel} \\approx ${formatDidacticLatexQuantity(st.resultResistance, 'resistance')}`);
       interBullets.push(
         `${st.kind === 'parallel' ? 'Paralelo' : 'Serie'} (${st.operandLabels.join(', ')}) ≈ ${formatDidacticQuantity(st.resultResistance, 'resistance').full}`,
@@ -310,10 +322,20 @@ export function generateResolution(
         interLatex.push(
           formatDidacticCurrentSubstitution(sp.sourceLabel ?? 'V', sp.sourceValue, sp.totalResistance, sp.totalCurrent),
         );
+      } else {
+        interLatex.push('V_t = I_t \\cdot R_t \\approx ' +
+          formatDidacticLatexQuantity(sp.totalCurrent, 'current') + '\\cdot ' +
+          formatDidacticLatexQuantity(sp.totalResistance, 'resistance') + ' \\approx ' +
+          formatDidacticLatexQuantity(sp.totalCurrent * sp.totalResistance, 'voltage'));
       }
     }
-    // Add branch Ohm/divider details directly from verified MNA branch results
-    for (const br of mna.branchResults) {
+    // For ordinary classroom circuits, reopen equivalents in actual dependency order.
+    if (classroom?.reopen.length) {
+      interLatex.push(...classroom.reopen);
+      interBullets.push('Al volver al circuito original: en serie pasa la misma intensidad; en paralelo todas las ramas tienen la misma tensión. Aquí se muestran magnitudes; los signos de referencia aparecen en los resultados.');
+    }
+    // Keep the existing branch derivation where there is no reduction to reopen.
+    for (const br of classroom?.reopen.length ? [] : mna.branchResults) {
       if (br.type === 'resistor') {
         subFormulas.push(
           formatDidacticVoltageSubstitution(br.designator, br.current, br.resistance!, br.voltage),
@@ -528,11 +550,12 @@ export function generateResolution(
     },
     {
       stepNumber: 7,
-      title: 'Operaciones intermedias',
-      summary: 'Operaciones en SI con precisión del motor; ≈ indica resultados numéricos aproximados. La precisión de la tabla no interviene.',
+      title: classroom?.reopen.length ? 'Reducir y volver al circuito original' : 'Operaciones intermedias',
+      summary: classroom?.reopen.length ? 'Reduce de dentro hacia fuera, calcula la intensidad total y deshaz los equivalentes para obtener tensiones e intensidades de cada rama.' : 'Operaciones en SI con precisión del motor; ≈ indica resultados numéricos aproximados. La precisión de la tabla no interviene.',
       latexBlocks: interLatex,
       bullets: interBullets,
       reductionSnapshots: chosenMethod === 'series_parallel' ? sp.steps : undefined,
+      reopenBlockStart: classroom?.reopen.length ? interLatex.length - classroom.reopen.length : undefined,
       matrixData: trace,
       superpositionSubcases: chosenMethod === 'superposition' ? sup.subcases : undefined,
       theveninResult: chosenMethod === 'thevenin_norton' ? thevenin : undefined,
@@ -565,6 +588,7 @@ export function generateResolution(
           ? 'Todas las leyes de conservación (KCL, KVL y Potencia) se cumplen dentro de tolerancia.'
           : 'Advertencia: alguna verificación superó la tolerancia.',
       latexBlocks: [
+        ...(classroom?.checks ?? []),
         `P_{\\text{entregada}} \\approx ${formatDidacticLatexQuantity(cons.powerDelivered, 'power')} \\quad P_{\\text{absorbida}} \\approx ${formatDidacticLatexQuantity(cons.powerAbsorbed, 'power')}`,
       ],
       bullets: checkBullets,
