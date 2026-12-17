@@ -2,7 +2,7 @@ import { editorGeometryError, inspectEditorGeometry } from '../core/model/geomet
 import { abs } from '../core/math/acLinear.ts';
 import { analyzeAcCircuit, type AcCircuitReport } from '../core/math/acCircuit.ts';
 import { AC_EXAMPLES, createAcExample, isAc, isAcOnly, isSinusoidalSource } from '../core/model/ac.ts';
-import { mountAcFrequencyPanel } from './panels/AcFrequencyPanel.ts';
+import { mountAcFrequencyPanel, type AcFrequencyState } from './panels/AcFrequencyPanel.ts';
 import { getComponentTerminalSpecs, getLogicalPolarityOrder, hasPolarity } from '../core/model/terminals.ts';
 import { acCsv, acPanelHtml } from './panels/AcPanel.ts';
 import { version as appVersion } from '../../package.json';
@@ -59,6 +59,7 @@ export class OhmniaLabApp {
   private acReport: AcCircuitReport | null = null;
   private analysisFrame: number | null = null;
   private stopFrequencyPanel: (() => void) | null = null;
+  private readonly frequencyStates = new Map<string, AcFrequencyState>();
   private mode: WorkMode = 'lab';
   private rightTab: RightTab = 'steps';
   private theme: 'dark' | 'light' = 'dark';
@@ -632,7 +633,7 @@ export class OhmniaLabApp {
           </div>
 
           <nav class="mode-tabs" aria-label="Modos de trabajo">
-            ${modes.map((m) => `<button class="mode-btn ${this.mode === m.id ? 'is-active' : ''}" data-mode="${m.id}">${esc(m.label)}</button>`).join('')}
+            ${modes.map((m) => `<button class="mode-btn ${this.mode === m.id ? 'is-active' : ''}" data-mode="${m.id}" ${isAc(this.diagram) && (m.id === 'exam' || m.id === 'exercise') ? 'disabled title="Disponible para circuitos DC"' : ''}>${esc(m.label)}</button>`).join('')}
           </nav>
 
           <div class="topbar-actions">
@@ -783,6 +784,10 @@ export class OhmniaLabApp {
     if (!main) return;
 
     if (this.mode === 'library') {
+      const currentFocus = document.activeElement;
+      const searchSelection = currentFocus instanceof HTMLInputElement
+        && currentFocus.matches('[data-action="lib-search"]') && main.contains(currentFocus)
+        ? [currentFocus.selectionStart, currentFocus.selectionEnd] as const : null;
       this.canvas?.destroy();
       this.canvas = null;
       main.innerHTML = `<div class="fullpage-pane" id="library-host"></div>`;
@@ -834,6 +839,11 @@ export class OhmniaLabApp {
           (this.root.querySelector('#btn-backup') as HTMLButtonElement | null)?.click();
         },
       });
+      if (searchSelection) {
+        const input = host.querySelector<HTMLInputElement>('[data-action="lib-search"]');
+        input?.focus({preventScroll:true});
+        input?.setSelectionRange(...searchSelection);
+      }
       return;
     }
 
@@ -948,8 +958,19 @@ export class OhmniaLabApp {
     this.canvas?.destroy();
     this.canvas = new CircuitCanvasController(svgHost, this.diagram, {
       onDiagramChange: (nextDiag) => {
-        this.diagram = cloneDiagram(nextDiag);
+        if (nextDiag.id !== this.diagram.id) return;
+        // Canvas history owns geometry; names and persisted revision metadata are
+        // edited outside it and must not be rolled back by an inspector edit/undo.
+        const {name, revision, createdAt, updatedAt} = this.diagram;
+        this.diagram = Object.assign(cloneDiagram(nextDiag), {name, revision, createdAt, updatedAt});
         this.schedulePersistence();
+        if (isAc(this.diagram) && (this.mode === 'exam' || this.mode === 'exercise')) {
+          this.mode = 'lab';
+          this.rightTab = 'steps';
+          this.recompute();
+          this.renderShell();
+          return;
+        }
         this.updateAnalysisAfterEdit();
         if (this.activeTool.startsWith('place_')) {
           const tool = main.querySelector<HTMLButtonElement>('[data-tool="' + this.activeTool + '"]');
@@ -1190,7 +1211,7 @@ export class OhmniaLabApp {
           hasNumericVal
             ? `
           <div class="field-group">
-            <label for="insp-val">${sinusoidal ? 'Magnitud RMS y unidad' : kind === 'capacitance' ? 'Capacidad y unidad (ej. 10 µF)' : kind === 'inductance' ? 'Inductancia y unidad (ej. 100 mH)' : 'Valor y unidad (ej. 1,5 kΩ)'}</label>
+            <label for="insp-val">${sinusoidal ? 'Magnitud RMS y unidad' : kind === 'capacitance' ? 'Capacidad y unidad (ej. 10 µF)' : kind === 'inductance' ? 'Inductancia y unidad (ej. 100 mH)' : kind === 'voltage' ? 'Tensión y unidad (ej. 12 V)' : kind === 'current' ? 'Intensidad y unidad (ej. 10 mA)' : 'Valor y unidad (ej. 1,5 kΩ)'}</label>
             <input class="input-ctrl" id="insp-val" value="${esc(displayVal)}" aria-describedby="insp-err"/>
           </div>`
             : comp.type === 'switch'
@@ -1219,6 +1240,14 @@ export class OhmniaLabApp {
       <div id="insp-err" role="alert" style="font-size:11.5px;color:var(--accent-red);margin-top:4px"></div>
     `;
 
+    bar.querySelector<HTMLInputElement>('#insp-desig')?.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Tab' || ev.shiftKey) return;
+      const name = (ev.currentTarget as HTMLInputElement).value.trim();
+      if (!name || name === comp.designator) return;
+      ev.preventDefault();
+      edit(component => { component.designator = name; });
+      bar.querySelector<HTMLElement>('#insp-val, #insp-switch, #insp-rot')?.focus({preventScroll:true});
+    });
     bar.querySelector('#insp-desig')?.addEventListener('change', (ev) => {
       const nextName = (ev.target as HTMLInputElement).value.trim();
       if (!nextName) return;
@@ -1303,7 +1332,14 @@ export class OhmniaLabApp {
     if (!body) return;
 
     if (this.acReport) {
-      if (this.rightTab === 'frequency') this.stopFrequencyPanel = mountAcFrequencyPanel(body, this.diagram, this.acReport);
+      if (this.rightTab === 'frequency') {
+        const id = this.diagram.id;
+        const state = this.frequencyStates.get(id) ?? {};
+        this.frequencyStates.delete(id);
+        this.frequencyStates.set(id, state);
+        if (this.frequencyStates.size > 24) this.frequencyStates.delete(this.frequencyStates.keys().next().value!);
+        this.stopFrequencyPanel = mountAcFrequencyPanel(body, this.diagram, this.acReport, state);
+      }
       else body.innerHTML = acPanelHtml(this.acReport, this.rightTab);
       return;
     }
@@ -1324,13 +1360,20 @@ export class OhmniaLabApp {
         },
         {
           onMethodChange: (m) => {
+            const restoreFocus = document.activeElement === body.querySelector('#lesson-method');
             this.method = m;
             this.recompute(true);
             this.renderRightSubpanel();
+            if (restoreFocus) body.querySelector<HTMLSelectElement>('#lesson-method')?.focus({preventScroll:true});
           },
           onGuidedStepChange: (count) => {
+            const active = body.contains(document.activeElement) ? document.activeElement?.getAttribute('data-action') : null;
             this.guidedVisibleSteps = count;
             this.renderRightSubpanel();
+            if (active && ['guided-next', 'guided-prev', 'guided-all'].includes(active)) {
+              const next = body.querySelector<HTMLButtonElement>('[data-action="' + active + '"]');
+              (next?.disabled ? body.querySelector<HTMLButtonElement>('[data-action="guided-all"]') : next)?.focus({preventScroll:true});
+            }
           },
           onTheveninNodesChange: (a, b) => {
             this.theveninNodes = [a, b];

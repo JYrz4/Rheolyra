@@ -58,7 +58,13 @@ function linePlot(title: string, frequencies: number[], lines: Series[], scale: 
     '</svg><p>' + (scale === 'log' ? 'Escala logarítmica · ' : 'Escala lineal · ') + lines.map(line => '<span style="color:' + line.color + '">' + esc(line.label) + '</span>').join(' · ') + '</p></figure>';
 }
 
-export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram, report: AcCircuitReport): () => void {
+const sweepControls = ['ac-start', 'ac-end', 'ac-count', 'ac-scale', 'ac-filter'] as const;
+const voltageControls = ['ac-in-plus', 'ac-in-minus', 'ac-out-plus', 'ac-out-minus'] as const;
+const currentControls = ['ac-current-1', 'ac-current-2'] as const;
+export type AcFrequencyState = {
+  sweep?: string[]; topology?: string; voltages?: string[]; currents?: Array<string | null>;
+};
+export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram, report: AcCircuitReport, state: AcFrequencyState = {}): () => void {
   const nodes = report.netlist.nodes;
   const nodeOptions = (selected: number) => nodes.map(node =>
     '<option value="' + node.id + '"' + (node.id === selected ? ' selected' : '') + '>N' + node.id + '</option>').join('');
@@ -99,6 +105,37 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
   const sweepOutput = host.querySelector('#ac-sweep-output')!;
   const run = host.querySelector<HTMLButtonElement>('#ac-run-sweep')!;
   const cancel = host.querySelector<HTMLButtonElement>('#ac-cancel-sweep')!;
+  const topology = JSON.stringify(nodes.map(n => [n.id, n.isGround, n.connections
+    .map(c => JSON.stringify([c.componentId, c.terminalId])).sort()]));
+  const restore = (id: string, value: string | undefined) => {
+    const input = field(id);
+    if (value !== undefined && (input.tagName === 'INPUT' || Array.from((input as HTMLSelectElement).options).some(o => o.value === value))) {
+      input.value = value;
+    }
+  };
+  if (report.netlist.branches.length) field('ac-current-1').value = '0';
+  if (state.sweep) sweepControls.forEach((id, i) => restore(id, state.sweep![i]));
+  if (state.topology === topology) {
+    voltageControls.forEach((id, i) => restore(id, state.voltages?.[i]));
+    currentControls.forEach((id, i) => {
+      const componentId = state.currents?.[i];
+      if (componentId === undefined) return;
+      const index = report.netlist.branches.findIndex(branch => branch.component.id === componentId);
+      restore(id, index < 0 ? '' : String(index));
+    });
+  } else if (state.topology) {
+    status.textContent = 'Cambió la conexión del circuito. Revisa las sondas antes de repetir el barrido.';
+  }
+  const saveControls = () => {
+    state.sweep = sweepControls.map(id => field(id).value);
+    state.topology = topology;
+    state.voltages = voltageControls.map(id => field(id).value);
+    state.currents = currentControls.map(id => {
+      const value = field(id).value;
+      return value ? report.netlist.branches[Number(value)]?.component.id ?? null : null;
+    });
+  };
+  let renderCompleted: (() => void) | null = null;
   let worker: Worker | null = null;
   let revision = 0;
   const stop = () => {
@@ -127,8 +164,6 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
     }
     return { inputProbe, outputProbe, probes, labels };
   };
-  if (report.netlist.branches.length) field('ac-current-1').value = '0';
-
   const drawPhasors = () => {
     const { probes, labels } = references();
     const vectors = probes.map((probe, i) => ({ label: labels[i]!, color: colors[i]!, z: readAcProbe(report, probe) }));
@@ -140,25 +175,36 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
   };
 
   const invalidate = () => {
+    saveControls();
+    renderCompleted = null;
     stop();
     sweepOutput.textContent = '';
     status.textContent = '';
     drawPhasors();
   };
-  host.querySelectorAll('select').forEach(element => element.addEventListener('change', invalidate));
+  host.querySelectorAll('select').forEach(element => element.addEventListener('change', () => {
+    if (element.id !== 'ac-filter') { invalidate(); return; }
+    saveControls();
+    renderCompleted?.();
+  }));
   host.querySelectorAll('input').forEach(element => element.addEventListener('input', () => {
     const running = worker !== null;
+    saveControls();
+    renderCompleted = null;
     stop();
     sweepOutput.textContent = '';
     status.textContent = running ? 'Barrido cancelado al editar el intervalo o la resolución.' : '';
   }));
   cancel.addEventListener('click', () => {
+    renderCompleted = null;
     stop();
     sweepOutput.textContent = '';
     status.textContent = 'Barrido cancelado.';
   });
 
   run.addEventListener('click', () => {
+    saveControls();
+    renderCompleted = null;
     stop();
     sweepOutput.textContent = '';
     const request = revision;
@@ -169,7 +215,6 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
       count: parseNumericToken(field('ac-count').value) ?? NaN,
       scale: field('ac-scale').value as SweepScale, input: inputProbe, output: outputProbe, probes,
     };
-    const filter = field('ac-filter').value as FilterKind | '';
     const started = performance.now();
     try {
       frequencyGrid(spec);
@@ -199,7 +244,6 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
         const series = probes.map((_, i) => ({
           label: labels[i]!, color: colors[i]!, values: points.map(p => p.values[i] ? abs(p.values[i]!) : null),
         }));
-        const summary = filter ? filterSummary(points, filter, spec.scale) : null;
         const finite = points.filter(p => p.transfer.kind === 'finite').length;
         const zeroInput = points.filter(p => p.transfer.kind === 'zero-input').length;
         const zeroOutput = points.filter(p => p.transfer.kind === 'zero-output').length;
@@ -207,7 +251,10 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
         for (const point of points) {
           if (point.diagnostic) diagnostics.set(point.diagnostic, (diagnostics.get(point.diagnostic) ?? 0) + 1);
         }
-        sweepOutput.innerHTML = linePlot('Tensiones (V RMS)', frequencies, series.slice(0, 2), spec.scale) +
+        renderCompleted = () => {
+          const filter = field('ac-filter').value as FilterKind | '';
+          const summary = filter ? filterSummary(points, filter, spec.scale) : null;
+          sweepOutput.innerHTML = linePlot('Tensiones (V RMS)', frequencies, series.slice(0, 2), spec.scale) +
           (series.length > 2 ? linePlot('Corrientes (A RMS)', frequencies, series.slice(2), spec.scale) : '') +
           linePlot('Bode · ganancia (dB)', frequencies, [{ label: '20 log₁₀ |Vsal/Vent|', color: colors[0]!,
             values: points.map(p => p.transfer.kind === 'finite' ? p.transfer.db : null) }], spec.scale) +
@@ -224,6 +271,8 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
             (summary.sampledCenter !== null ? ' Extremo muestreado: ' + fmt(summary.sampledCenter) + ' Hz.' : '') :
             'No se pueden identificar cortes únicos del tipo elegido en este intervalo.') +
             ' Los cortes se interpolan en la escala de frecuencia elegida entre muestras válidas.</p>' : '');
+        };
+        renderCompleted();
         // Measure after the browser has had a frame to lay out the plotted result.
         const renderedRevision = revision;
         status.textContent = 'Barrido completado · ' + points.length + ' puntos.';
@@ -240,5 +289,5 @@ export function mountAcFrequencyPanel(host: HTMLElement, diagram: CircuitDiagram
     }
   });
   drawPhasors();
-  return stop;
+  return () => { saveControls(); stop(); };
 }

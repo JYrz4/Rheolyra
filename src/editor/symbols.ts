@@ -183,8 +183,9 @@ export function renderReductionSnapshotSvg(
   step: ReductionStep,
   sourceLabel = 'V1',
   sourceType: 'voltage_source' | 'current_source' = 'voltage_source',
+  before = false,
 ): string {
-  const edges = step.snapshotEdges;
+  const edges = before ? step.beforeSnapshotEdges : step.snapshotEdges;
   const [sourceA, sourceB] = step.snapshotSourceNodes;
   const nodes = [...new Set([sourceA, ...edges.flatMap((edge) => [edge.nodeA, edge.nodeB])
     .filter((node) => node !== sourceA && node !== sourceB), sourceB])];
@@ -230,8 +231,8 @@ export function renderReductionSnapshotSvg(
       <text x="${x}" y="20" fill="currentColor">${node === 0 ? 'GND' : `N${node}`}</text>
     </g>`;
   });
-  return `<svg viewBox="0 0 ${width} ${height}" class="mini-eq-svg" role="img"
-    aria-label="Circuito equivalente tras ${esc(step.resultLabel)}" text-anchor="middle" font-size="12">
+  return `<svg viewBox="0 0 ${width} ${height}" class="${before ? 'mini-eq-before' : 'mini-eq-svg'}" role="img"
+    aria-label="${before ? 'Circuito antes de obtener' : 'Circuito equivalente tras'} ${esc(step.resultLabel)}" text-anchor="middle" font-size="12">
     ${rails.join('')}${output.join('')}
     </svg>`;
 }

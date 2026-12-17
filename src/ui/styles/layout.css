@@ -608,7 +608,7 @@ kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--bo
   border-radius: 5px;
 }
 
-.mini-eq-svg {
+.mini-eq-svg, .mini-eq-before {
   width: 100%;
   max-width: 340px;
   height: auto;
