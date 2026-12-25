@@ -2,7 +2,7 @@
 
 [Español](README.es.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Rheolyra is an offline browser laboratory for drawing and analysing linear DC circuits and sinusoidal AC circuits in steady state. The DC laboratory includes academic methods, guided work, exercises and exams. The AC laboratory includes reactive components, RMS phasors, differential probes, and linear or logarithmic frequency sweeps with Bode plots.
+Rheolyra is an open-source educational project built by a student, for students. Created by Jon Yarza, it is an offline browser laboratory for students and educators learning to draw and analyse linear DC and steady-state sinusoidal AC circuits. The DC laboratory includes academic methods, guided work, exercises and exams. The AC laboratory includes reactive components, RMS phasors, differential probes, and linear or logarithmic frequency sweeps with Bode plots.
 
 **Rheolyra 1.4.1** · [Release notes](docs/RELEASE-1.4.1.md#english) · [Change log](CHANGELOG.md) · [AC guide](docs/AC-EXPERIMENTAL.md).
 
@@ -12,7 +12,7 @@ Rheolyra is an offline browser laboratory for drawing and analysing linear DC ci
 
 ## Run the application
 
-**Distribution.** Rheolyra 1.4.1 is an unpublished corrective candidate (source only). Build or run it from source using the instructions below.
+**Distribution.** Rheolyra 1.4.1 is a corrective development candidate (source only, not an official release). Build or run it from source using the instructions below.
 
 **Windows 11 x64, source (no administrator needed).** Install the official Node.js x64 version [24.24.0](https://nodejs.org/) from [`.node-version`](.node-version), with npm and PATH enabled. Extract the repository ZIP fully, open PowerShell in its root (the folder containing `package.json`) and run:
 
