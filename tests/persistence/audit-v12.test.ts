@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { createEmptyDiagram } from '../../src/core/model/factory.ts';
 import { openOhmniaDatabase, transactionDone } from '../../src/persistence/db.ts';
-import { STORE_META, STORE_PROJECTS, STORE_SNAPSHOTS, STORE_TRASH } from '../../src/persistence/migrations.ts';
+import { DB_NAME, STORE_META, STORE_PROJECTS, STORE_SNAPSHOTS, STORE_TRASH } from '../../src/persistence/migrations.ts';
 import { sha256HexSync } from '../../src/persistence/sha256.ts';
 import { OhmniaRepository, RevisionConflictError } from '../../src/persistence/repository.ts';
 
@@ -142,6 +142,21 @@ describe('Regresiones independientes de conservación', () => {
     try {
       expect((await repo.listProjects()).map((p) => p.name)).toEqual(['Válido']);
       expect(await repo.listQuarantine()).toEqual([expect.objectContaining({ key: 'historico-corrupto' })]);
+    } finally { repo.close(); }
+  });
+
+  it('reabre la conexión que otra pestaña obligó a cerrar', async () => {
+    const factory = new IDBFactory();
+    const repo = new OhmniaRepository({ factory, tabId: 'a' });
+    try {
+      await repo.saveProject(createEmptyDiagram('Anterior'));
+      await new Promise<void>((resolve, reject) => {
+        const request = factory.deleteDatabase(DB_NAME); // Fires versionchange, which closes the connection.
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+      const saved = await repo.saveProject(createEmptyDiagram('Posterior'));
+      expect((await repo.listProjects()).map(p => p.id)).toEqual([saved.id]);
     } finally { repo.close(); }
   });
 });
