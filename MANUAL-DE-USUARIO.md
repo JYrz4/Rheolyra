@@ -2,7 +2,7 @@
 
 ## 1. Primer arranque y funcionamiento sin conexión
 
-La distribución 1.4.0 se prepara como **código fuente**, no como instalador ni paquete portátil firmado.
+La candidata privada 1.4.1 se prepara como **código fuente**, no como instalador ni paquete portátil firmado.
 
 1. Usa la versión de Node.js indicada en `.node-version` e instala dependencias con `npm ci --ignore-scripts` desde la carpeta del proyecto.
 2. Para uso habitual, compila con `npm run build` y ejecuta `npm run start`. Abre la dirección que imprime el servidor (normalmente `http://127.0.0.1:4178`) y deja abierta su consola mientras trabajas. En PowerShell, usa `npm.cmd` si la política bloquea `npm.ps1`.
@@ -10,7 +10,7 @@ La distribución 1.4.0 se prepara como **código fuente**, no como instalador ni
 
 Desarrollo y servidor de producción sirven código y tipografías de forma local; la instalación inicial de dependencias requiere acceso a su registro. Si usas un paquete portátil de otra distribución, consulta su [guía de verificación](docs/DISTRIBUCION.md).
 
-En la familia 1.4, la biblioteca está separada de 1.3.1. Antes de actualizar, exporta la copia completa desde 1.3.1 y conserva el original. Consulta el [procedimiento de actualización y retorno](docs/AC-EXPERIMENTAL.md#convivencia-y-recuperación).
+En la familia 1.4, la biblioteca está separada de 1.3.1. Usa coma para decimales (1,200 Ω = 1,2 Ω) y puntos de miles para números agrupados (1.200 Ω = 1200 Ω). La notación científica usa mantisa decimal; también puedes introducir 4k7 o 4R7 como resistencias. Antes de actualizar, exporta la copia completa desde 1.3.1 y conserva el original. Consulta el [procedimiento de actualización y retorno](docs/AC-EXPERIMENTAL.md#convivencia-y-recuperación).
 
 Para trabajar en corriente alterna elige **AC · Alterna**, introduce la frecuencia común y configura las magnitudes RMS y fases de las fuentes. **Fasores y Bode** permite elegir tensiones diferenciales y corrientes de rama o ejecutar un barrido. La [guía AC](docs/AC-EXPERIMENTAL.md) explica referencias, diagnósticos y límites.
 

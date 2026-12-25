@@ -97,7 +97,7 @@ func run() error {
  case <-time.After(15*time.Second):
   stop(); return fmt.Errorf("Rheolyra no confirmó el arranque")
  }
- fmt.Println("Rheolyra 1.4.0 (prueba): "+url+"\nMantén esta ventana abierta. Pulsa Intro para cerrar.")
+ fmt.Println("Rheolyra "+appVersion+" (prueba): "+url+"\nMantén esta ventana abierta. Pulsa Intro para cerrar.")
  if len(os.Args)==2 && os.Args[1]=="--smoke" {
   fmt.Println("RHEOLYRA_READY "+buildID)
   select { case <-time.After(12*time.Second): stop(); return nil; case err:=<-done: return err }

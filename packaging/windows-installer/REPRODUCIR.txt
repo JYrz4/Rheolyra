@@ -1,3 +1,28 @@
+Candidata privada 1.4.1. No añadir el instalador ni sus dependencias binarias a Git.
+El script preparar.py toma la versión del package.json y verifica que coincida
+con el manifiesto real. construir.sh pasa esa versión a Go, NSIS y al nombre
+del fichero de salida. No modifica la ruta ni el origen 5184 de la prueba.
+
+Para reconstruir en Linux x64, crea un espacio aislado con este directorio y
+el directorio hermano herramientas/. Con Node v24.24.0 en el checkout exacto:
+
+npm ci --ignore-scripts --no-audit --fund=false
+npm run inventory:check
+npm run build
+bash /ruta/windows-installer/construir.sh /ruta/al/checkout /ruta/a/salida-nueva
+
+Herramientas requeridas (no incluidas):
+- Go 1.27.5 para Linux x64 verificado, extraído en herramientas/go.
+- NSIS 3.11 de los paquetes firmados de Debian trixie, extraídos en herramientas/nsis.
+- node.exe (Windows x64 oficial fijado en scripts/node-runtime.json), su licencia
+  LICENSE-NODE.txt, SHASUMS256.txt, SHASUMS256.txt.sig y node-key.asc oficial.
+El script comprueba la firma oficial y el hash de node.exe. No firma el .exe final.
+El resultado de esta ruta de construcción para 1.4.1 queda pendiente de comprobar
+con esos insumos y en Windows nativo. No es un instalador publicado ni firmado.
+No relajes controles de seguridad. Antes de probar actualización, conserva una
+copia de biblioteca y usa una cuenta/perfil de prueba; no instales sobre datos reales.
+
+--- Registro histórico de la prueba anterior (1.4.0, NO 1.4.1) ---
 Candidato privado. No añadir el instalador ni sus dependencias binarias a Git.
 Base: JYrz4/Rheolyra commit 5252df92eb9ecdd3877392d5c18e07b000f94d15.
 Árbol Git: 9aa2c117c3e7f2110a0c5c6975ec72554726c809.

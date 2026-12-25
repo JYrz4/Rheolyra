@@ -4,7 +4,7 @@
 
 Rheolyra es un laboratorio de navegador sin conexión para dibujar y resolver circuitos lineales DC y circuitos AC sinusoidales en régimen permanente. El laboratorio DC incluye métodos académicos, aprendizaje guiado, ejercicios y exámenes. En AC incorpora componentes reactivos, fasores RMS, sondas diferenciales, barridos lineales o logarítmicos y diagramas de Bode.
 
-**Rheolyra 1.4.0** · [Notas de publicación](docs/RELEASE-1.4.0.md#español) · [Registro de cambios](CHANGELOG.md) · [Guía de corriente alterna](docs/AC-EXPERIMENTAL.md).
+**Rheolyra 1.4.1** · [Notas de publicación](docs/RELEASE-1.4.1.md#español) · [Registro de cambios](CHANGELOG.md) · [Guía de corriente alterna](docs/AC-EXPERIMENTAL.md).
 
 ![Diagramas de Bode de módulo y fase junto a un filtro RC en el editor](docs/screenshots/12-ac-bode.png)
 
@@ -12,9 +12,20 @@ Rheolyra es un laboratorio de navegador sin conexión para dibujar y resolver ci
 
 ## Abrir la aplicación
 
-**Distribución.** Rheolyra 1.4.0 se distribuye como código fuente. Sigue las instrucciones siguientes para compilarla o ejecutarla.
+**Distribución.** Rheolyra 1.4.1 es una candidata correctiva privada (código fuente, no publicada). Sigue las instrucciones siguientes para compilarla o ejecutarla.
 
-**Desde el código fuente.** Instala la versión de Node.js indicada en [`.node-version`](.node-version) y ejecuta estos comandos desde la raíz.
+**Windows 11 x64, desde código fuente (sin administrador).** Instala Node.js x64 oficial [24.24.0](https://nodejs.org/) según [`.node-version`](.node-version), con npm y PATH. Extrae íntegramente el ZIP del repositorio y abre PowerShell en su carpeta raíz (donde está `package.json`):
+
+```powershell
+node --version
+npm.cmd ci --ignore-scripts --no-audit --fund=false
+npm.cmd run build
+npm.cmd run start
+```
+
+La primera instalación de dependencias requiere Internet. Cuando la consola confirme que el servidor está listo, abre `http://127.0.0.1:4178/` y deja abierta la consola (Ctrl+C para cerrar). Usa `npm.cmd`, sin desactivar las políticas de scripts de Windows. Si el puerto 4178 está ocupado, cierra la copia anterior conocida de Rheolyra, no procesos ajenos. Tras instalar dependencias, puedes usar `Iniciar-Rheolyra.cmd` de la carpeta extraída. Este lanzador de conveniencia no se ha ejecutado en Windows nativo para esta candidata.
+
+**Linux/macOS o desarrollo de interfaz.** Instala la versión fijada de Node y ejecuta estos comandos desde la raíz.
 
 ```sh
 npm ci --ignore-scripts
@@ -23,7 +34,7 @@ npm run dev
 
 Abre la URL local que imprime Vite. Usa `npm run start` para servir la compilación verificada con el origen del paquete. El comando imprime la dirección local.
 
-Los proyectos se guardan en IndexedDB, vinculados al perfil y al origen exacto del navegador. La distribución y el servidor de producción usan `http://127.0.0.1:4178`. El servidor de desarrollo utiliza el puerto 5173. Exporta una copia al cambiar de perfil, origen o equipo.
+Los proyectos se guardan en IndexedDB, vinculados al perfil y al origen exacto del navegador. La distribución y el servidor de producción usan `http://127.0.0.1:4178`. La prueba histórica de instalador Windows usa 5184; la candidata 1.4.1 aún no se ha compilado ni probado con ese instalador en Windows. El servidor de desarrollo utiliza el puerto 5173. Exporta una copia al cambiar de perfil, origen o equipo.
 
 La familia 1.4 usa una biblioteca separada de 1.3.1, incluso en el mismo origen. Las versiones compatibles de desarrollo, candidata y estable 1.4 comparten biblioteca en un mismo perfil y origen. Para pasar de 1.3.1, exporta la biblioteca completa, conserva el archivo original e importa una copia en 1.4 con **Combinar**. Para volver, abre la biblioteca anterior con 1.3.1 o restaura en 1.3.1 el archivo original. Una copia de esquema 3 no reconstruye una biblioteca 1.3.1 que se haya sobrescrito previamente y carezca de copia compatible.
 

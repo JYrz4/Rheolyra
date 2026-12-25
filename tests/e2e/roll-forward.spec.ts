@@ -54,7 +54,7 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     const development = buildHistorical(root, 'development', devRevision);
     const rc2 = buildHistorical(root, 'rc2', rc2Revision);
     const release = loadVerifiedApp(resolve('dist'));
-    expect(release.identity.version).toBe('1.4.0');
+    expect(release.identity.version).toBe('1.4.1');
     const app = { ...stable };
     server = await startStaticServer(app, 0);
     const bind = server.server.address();
@@ -138,7 +138,7 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     const response = await page.goto(origin);
     expect(response?.headers()['content-security-policy']).toContain("connect-src 'none'");
     expect(response?.headers()['content-security-policy']).toContain("worker-src 'self'");
-    await expect(page.locator('.dev-version')).toHaveText('1.4.0');
+    await expect(page.locator('.dev-version')).toHaveText('1.4.1');
     await page.click('[data-mode="library"]');
     await expect(page.locator('[data-lib-tab="saved"]')).toContainText('(3)');
     await expect(page.locator('#library-host')).toContainText('Proyecto guardado en RC2');
@@ -155,7 +155,7 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     expect((await worker).url()).toMatch(/\/assets\/.*\.js$/);
     await expect(page.locator('#ac-sweep-output')).toContainText('101 puntos finitos');
     const released = await downloadBackup(page);
-    expect(released.payload.appVersion).toBe('1.4.0');
+    expect(released.payload.appVersion).toBe('1.4.1');
     expect(released.payload.checksum).toBe(rc.payload.checksum);
 
     await page.close();
@@ -177,6 +177,101 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     for (const tab of ['saved', 'drafts', 'snapshots', 'trash']) {
       await expect(recovered.locator('[data-lib-tab="' + tab + '"]')).toContainText('(1)');
     }
+  } finally {
+    await Promise.all([context.close(), clean.close()]);
+    server?.stop();
+    await server?.ended;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('1.4.0 to 1.4.1 keeps a real library and rollback on the same origin', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const root = mkdtempSync(resolve('.rhy-browser-versions-'));
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const clean = await browser.newContext();
+  let server: Awaited<ReturnType<typeof startStaticServer>> | undefined;
+  try {
+    const old = buildHistorical(root, 'release-140', 'e95854dc61e361bba14f2f40ed19aaf5546e910a');
+    const corrected = loadVerifiedApp(resolve('dist'));
+    expect(old.identity.version).toBe('1.4.0');
+    expect(corrected.identity.version).toBe('1.4.1');
+    const app = { ...old };
+    server = await startStaticServer(app, 0);
+    const bind = server.server.address();
+    if (!bind || typeof bind === 'string') throw new Error('Production server did not bind TCP.');
+    const origin = 'http://127.0.0.1:' + bind.port;
+    const external: string[] = [];
+    context.on('request', request => { if (!request.url().startsWith(origin + '/')) external.push(request.url()); });
+    await context.route('**/*', route =>
+      route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
+    let page = await context.newPage();
+    await page.goto(origin);
+    await placeResistor(page);
+    await page.locator('#project-name-in').fill('Proyecto DC en 1.4.0');
+    await page.click('#btn-snapshot');
+    await expect(page.locator('#save-status-pill')).toContainText('Guardado');
+    await page.click('#btn-new-empty');
+    await placeResistor(page);
+    await page.locator('#project-name-in').fill('Papelera de 1.4.0');
+    await page.click('#btn-save');
+    await expect(page.locator('#save-status-pill')).toContainText('Guardado');
+    await page.click('[data-mode="library"]');
+    await page.locator('.card').filter({ hasText: 'Papelera de 1.4.0' }).locator('[data-trash-proj]').click();
+    await expect(page.locator('[data-lib-tab="trash"]')).toContainText('(1)');
+    await page.click('[data-mode="lab"]');
+    await page.click('#btn-new-empty');
+    await page.selectOption('#analysis-domain', 'ac');
+    await page.selectOption('#ac-example', '4');
+    await page.click('#ac-load-example');
+    await page.locator('#project-name-in').fill('Filtro AC en 1.4.0');
+    await page.click('#btn-save');
+    await expect(page.locator('#save-status-pill')).toContainText('Guardado');
+    await page.click('#btn-new-empty');
+    await placeResistor(page);
+    await page.locator('#project-name-in').fill('Borrador en 1.4.0');
+    await page.locator('#project-name-in').press('Tab');
+    await expect(page.locator('#save-status-pill')).toContainText('Borrador protegido');
+    const before = await downloadBackup(page);
+    expect(before.payload.appVersion).toBe('1.4.0');
+    expect(before.payload.projects).toHaveLength(2);
+    expect(before.payload.snapshots).toHaveLength(1);
+    expect(before.payload.trash).toHaveLength(1);
+    expect(before.payload.drafts.some((draft: { diagram: { name: string } }) => draft.diagram.name === 'Borrador en 1.4.0')).toBe(true);
+    await page.close();
+
+    Object.assign(app, corrected);
+    page = await context.newPage();
+    await page.goto(origin);
+    await expect(page.locator('.dev-version')).toHaveText('1.4.1');
+    const upgraded = await downloadBackup(page);
+    expect(upgraded.payload.appVersion).toBe('1.4.1');
+    expect(upgraded.payload.checksum).toBe(before.payload.checksum);
+    await page.click('[data-mode="library"]');
+    await page.locator('.card').filter({ hasText: 'Filtro AC en 1.4.0' }).locator('[data-open-proj]').click();
+    await page.click('[data-rtab="frequency"]');
+    const worker = page.waitForEvent('worker');
+    await page.click('#ac-run-sweep');
+    expect((await worker).url()).toMatch(/\/assets\/.*\.js$/);
+    await expect(page.locator('#ac-sweep-output')).toContainText('101 puntos finitos');
+    await page.close();
+
+    Object.assign(app, old);
+    page = await context.newPage();
+    await page.goto(origin);
+    const returned = await downloadBackup(page);
+    expect(returned.payload.appVersion).toBe('1.4.0');
+    expect(returned.payload.checksum).toBe(before.payload.checksum);
+
+    Object.assign(app, corrected);
+    const recovered = await clean.newPage();
+    await recovered.goto(origin);
+    await importBackup(recovered, before.buffer, /Restauración completada: 2 proyectos?/);
+    await recovered.click('[data-mode="library"]');
+    await expect(recovered.locator('[data-lib-tab="saved"]')).toContainText('(2)');
+    await expect(recovered.locator('[data-lib-tab="drafts"]')).toContainText('(' + before.payload.drafts.length + ')');
+    for (const tab of ['snapshots','trash']) await expect(recovered.locator('[data-lib-tab="' + tab + '"]')).toContainText('(1)');
+    expect(external).toEqual([]);
   } finally {
     await Promise.all([context.close(), clean.close()]);
     server?.stop();

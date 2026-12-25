@@ -1,7 +1,7 @@
-RHEOLYRA 1.4.0 — INSTALADOR DE PRUEBA PARA WINDOWS x64
+RHEOLYRA 1.4.1 — INSTALADOR DE PRUEBA PARA WINDOWS x64
 
-Contiene el mismo código de aplicación que el commit 5252df92 de la rama
-development/1.4.0. El lanzador y el instalador son propios de esta prueba.
+El manifiesto de compilación identifica el código de la candidata 1.4.1.
+El lanzador y el instalador son propios de esta prueba.
 
 Instalación para el usuario actual, sin administrador. Busca Rheolyra (prueba)
 en Inicio. Se abre en tu navegador predeterminado en http://127.0.0.1:5184/
