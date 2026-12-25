@@ -53,3 +53,16 @@ it('RHE-300: names an incompatible source loop once', () => {
   const s = solveMNA(oracleDiagram([source(5), source(6)]));
   expect(s.diagnostics.filter(d => d.code === 'INCOMPATIBLE_VOLTAGE_SOURCES')).toHaveLength(1);
 });
+
+// Independent rational reference from the adversarial seed 5 (RHE-301).
+it('retains a small loop current even with a 9.685 V common-mode and 11 orders of R', () => {
+  const s = solveMNA(oracleDiagram([
+    {type:'voltage_source', a:1,b:0,value:9.685}, r(2,1,362.1), r(3,1,15.88), r(4,1,75890),
+    r(5,4,0.002554), r(6,0,475700000), r(6,1,0.002791), {type:'voltmeter',a:2,b:4,value:0},
+    r(6,4,108.3), r(5,1,77.14)
+  ]));
+  expect(s.ok).toBe(true);
+  expect(Math.abs(s.branchResults[4]!.current / 3.0623345192524346e-13 - 1)).toBeLessThan(1e-10);
+  expect(Math.abs(s.branchResults[8]!.current / (-3.065447397181246e-13) - 1)).toBeLessThan(1e-10);
+  expect(s.conservation?.kclPassed).toBe(true);
+});

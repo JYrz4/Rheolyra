@@ -74,6 +74,20 @@ describe('Performance Benchmarks (10, 50, 100, 300, 1000 components)', () => {
 
     expect(mna.ok).toBe(true);
     expect(report.ok).toBe(true);
+    expect(report.seriesParallel?.applicable).toBe(true);
+    expect(report.chosenMethod).toBe('series_parallel');
+    expect(report.seriesParallel?.totalResistance).toBeCloseTo(mna.totalResistance!, 7);
+    const steps = report.seriesParallel!.steps;
+    expect(steps.at(-1)?.resultLabel).toBe('Rt');
+    for (const step of [steps[0], steps[Math.floor(steps.length / 2)], steps.at(-1)!]) {
+      const before = step!.beforeSnapshotEdges;
+      const after = step!.snapshotEdges;
+      expect(step!.operandIds.every(id => before.some(e => e.id === id))).toBe(true);
+      expect(after.some(e => e.id === step!.resultId)).toBe(true);
+      expect(step!.operandIds.some(id => after.some(e => e.id === id))).toBe(false);
+      expect(after).toHaveLength(before.length - step!.operandIds.length + 1);
+    }
+
     expect(mna.conservation?.kclPassed).toBe(true);
     expect(mna.conservation?.kvlPassed).toBe(true);
     expect(mna.conservation?.powerPassed).toBe(true);

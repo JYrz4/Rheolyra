@@ -1,3 +1,4 @@
+import { solveSmallExactDc } from './exactDc.ts';
 import { currentFreeBranches, type CurrentFreeEdge } from './currentFree.ts';
 import { solveLinearSystem, type LinearOperationTrace } from './linearAlgebra.ts';
 import type {
@@ -533,11 +534,18 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
     conservation: null, diagnostics: [...diagnostics, { code: 'OUT_OF_RANGE', severity: 'error', message }],
     errorSummary: message, invalidBranchMagnitudes,
   });
-  const sol = linear.solution;
-  const nodeVoltages = new Map<number, number>([[0, 0]]);
-  nonGroundNodes.forEach((n, idx) => {
-    nodeVoltages.set(n.id, sol[idx]!);
-  });
+  // Extreme dynamic range can leave very small local currents inaccurate even
+  // with a good global backward error. For bounded small DC circuits derive
+  // differences and currents independently from exact physical equations.
+  const exact = maxR / minR > 1e8 ? solveSmallExactDc(netlist) : undefined;
+  const sol = exact ? Float64Array.from([
+    ...nonGroundNodes.map(n => exact.voltages.get(n.id)!),
+    ...auxBranches.map(ab => exact.branches.get(ab.br.component.id)!.current),
+  ]) : linear.solution;
+  const nodeVoltages = exact?.voltages ?? new Map<number, number>([[0, 0]]);
+  if (!exact) nonGroundNodes.forEach((n, idx) => { nodeVoltages.set(n.id, sol[idx]!); });
+  if (exact) diagnostics.push({ code: 'ILL_CONDITIONED', severity: 'info',
+    message: 'Red DC pequeña de escala extrema: diferencias y corrientes contrastadas con aritmética racional sobre las ecuaciones físicas; resultados finales redondeados a float64.' });
 
   // Build branch results
   const auxIndexByCompId = new Map<string, number>();
@@ -600,6 +608,8 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
       res = Infinity;
     }
 
+    const exactBranch = exact?.branches.get(comp.id);
+    if (exactBranch) { v = exactBranch.voltage; i = exactBranch.current; }
     const p = v * i;
     if (![v, i, p].every(Number.isFinite)) {
       const computed = { voltage: v, current: i, power: p };
@@ -736,7 +746,7 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
       solutionVector: Array.from(sol),
       conditionEstimate: linear.conditionEstimate,
       maxResidual: linear.maxResidual,
-      operations: linear.trace,
+      operations: exact ? undefined : linear.trace,
     };
   }
 

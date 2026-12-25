@@ -236,13 +236,54 @@ export function analyzeSeriesParallel(
     if (classroomSize) resistorNames.set(edge.id, (edge.children ?? []).flatMap(id => resistorNames.get(id) ?? []));
   };
 
+  // For large networks keep graph indices across reductions. Rebuilding the
+  // adjacency/pair maps and filtering every edge at each ladder step made
+  // report generation quadratic in allocations. Small classroom traces retain
+  // the original deterministic traversal exactly.
+  const fast = !classroomSize;
+  const live = new Map(edges.map(edge => [edge.id, edge]));
+  const indexedPairs = new Map<string, Set<ReductionEdge>>();
+  const indexedNodes = new Map<number, Set<ReductionEdge>>();
+  const pairKey = (edge: ReductionEdge) => Math.min(edge.nodeA, edge.nodeB) + '-' + Math.max(edge.nodeA, edge.nodeB);
+  const addIndex = <K>(map: Map<K, Set<ReductionEdge>>, key: K, edge: ReductionEdge) => {
+    let list = map.get(key);
+    if (!list) map.set(key, list = new Set());
+    list.add(edge);
+  };
+  const removeIndex = <K>(map: Map<K, Set<ReductionEdge>>, key: K, edge: ReductionEdge) => {
+    const list = map.get(key);
+    list?.delete(edge);
+    if (list?.size === 0) map.delete(key);
+  };
+  const indexEdge = (e: ReductionEdge) => {
+    addIndex(indexedPairs, pairKey(e), e);
+    addIndex(indexedNodes, e.nodeA, e);
+    addIndex(indexedNodes, e.nodeB, e);
+  };
+  if (fast) edges.forEach(indexEdge);
+  const edgeCount = () => fast ? live.size : edges.length;
+  const replaceEdges = (removed: ReductionEdge[], added: ReductionEdge) => {
+    if (!fast) {
+      const removedIds = new Set(removed.map(edge => edge.id));
+      edges = [...edges.filter(edge => !removedIds.has(edge.id)), added];
+      return;
+    }
+    for (const e of removed) {
+      live.delete(e.id);
+      removeIndex(indexedPairs, pairKey(e), e);
+      removeIndex(indexedNodes, e.nodeA, e);
+      removeIndex(indexedNodes, e.nodeB, e);
+    }
+    live.set(added.id, added);
+    indexEdge(added);
+  };
   let progress = true;
-  while (edges.length > 1 && progress) {
+  while (edgeCount() > 1 && progress) {
     progress = false;
 
     // 1. Detect parallel edges (same unordered node pair)
     const pairMap = new Map<string, ReductionEdge[]>();
-    for (const e of edges) {
+    for (const e of fast ? [] : edges) {
       const a = Math.min(e.nodeA, e.nodeB);
       const b = Math.max(e.nodeA, e.nodeB);
       const k = `${a}-${b}`;
@@ -251,8 +292,9 @@ export function analyzeSeriesParallel(
       pairMap.set(k, list);
     }
 
-    for (const group of pairMap.values()) {
-      if (group.length >= 2) {
+    for (const indexedGroup of fast ? indexedPairs.values() : pairMap.values()) {
+      if ((Array.isArray(indexedGroup) ? indexedGroup.length : indexedGroup.size) >= 2) {
+        const group = Array.isArray(indexedGroup) ? indexedGroup : Array.from(indexedGroup);
         const invSum = group.reduce((acc, g) => acc + 1 / g.resistance, 0);
         const rEq = 1 / invSum;
         const label = makeEqLabel(group);
@@ -275,7 +317,7 @@ export function analyzeSeriesParallel(
 
         rememberOperands(newEdge);
         const groupIds = new Set(group.map((g) => g.id));
-        edges = [...edges.filter((e) => !groupIds.has(e.id)), newEdge];
+        replaceEdges(group, newEdge);
 
         const snapshot = makeSnapshot([...groupIds], newEdge);
         steps.push({
@@ -301,13 +343,20 @@ export function analyzeSeriesParallel(
 
     // 2. Detect series nodes (internal node !== srcA && !== srcB with degree === 2)
     const adj = new Map<number, ReductionEdge[]>();
-    for (const e of edges) {
-      adj.set(e.nodeA, [...(adj.get(e.nodeA) ?? []), e]);
-      adj.set(e.nodeB, [...(adj.get(e.nodeB) ?? []), e]);
+    for (const e of fast ? [] : edges) {
+      // Appending in place preserves edge order without copying the whole
+      // adjacency list for every shunt connected to a high-degree node.
+      let a = adj.get(e.nodeA);
+      if (!a) adj.set(e.nodeA, a = []);
+      a.push(e);
+      let b = adj.get(e.nodeB);
+      if (!b) adj.set(e.nodeB, b = []);
+      b.push(e);
     }
 
-    for (const [node, inc] of adj.entries()) {
-      if (node === srcA || node === srcB || inc.length !== 2) continue;
+    for (const [node, indexedInc] of fast ? indexedNodes.entries() : adj.entries()) {
+      if (node === srcA || node === srcB || (Array.isArray(indexedInc) ? indexedInc.length : indexedInc.size) !== 2) continue;
+      const inc = Array.isArray(indexedInc) ? indexedInc : Array.from(indexedInc);
       const e1 = inc[0]!;
       const e2 = inc[1]!;
       if (e1.id === e2.id) continue;
@@ -316,7 +365,7 @@ export function analyzeSeriesParallel(
       const other2 = e2.nodeA === node ? e2.nodeB : e2.nodeA;
       const rEq = e1.resistance + e2.resistance;
 
-      const remainingCount = edges.length - 2;
+      const remainingCount = edgeCount() - 2;
       const cleanLabel =
         remainingCount === 0
           ? 'Rt'
@@ -334,7 +383,7 @@ export function analyzeSeriesParallel(
       };
 
       rememberOperands(newEdge);
-      edges = [...edges.filter((e) => e.id !== e1.id && e.id !== e2.id), newEdge];
+      replaceEdges([e1, e2], newEdge);
 
       const snapshot = makeSnapshot([e1.id, e2.id], newEdge);
       steps.push({
@@ -359,6 +408,7 @@ export function analyzeSeriesParallel(
   }
 
   // Check if reduced down to a single resistor between srcA and srcB
+  if (fast) edges = Array.from(live.values());
   if (edges.length !== 1) {
     return {
       applicable: false,
