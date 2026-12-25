@@ -60,6 +60,10 @@ export function solveLinearSystem(
   const trace: LinearOperationTrace | undefined = traceOperations ? {
     rowDivisors: Array.from(rows), columnDivisors: Array.from(cols), operations: [], upper: [], backSubstitution: [],
   } : undefined;
+  const equilibrated = Float64Array.from({ length: n * n }, (_, k) => aug[Math.floor(k / n) * width + k % n]!);
+  // Row permutation and multipliers, kept to refine the solution with the same factorization.
+  const order = Array.from({ length: n }, (_, row) => row);
+  const lower = new Float64Array(n * n);
   const tolerance = 8 * Math.max(1, n) * Number.EPSILON;
   let rank = 0;
   let tinyPivot = false;
@@ -87,6 +91,10 @@ export function solveLinearSystem(
         [aug[a], aug[b]] = [aug[b]!, aug[a]!];
       }
       [rhsScale[rank], rhsScale[pivotRow]] = [rhsScale[pivotRow]!, rhsScale[rank]!];
+      [order[rank], order[pivotRow]] = [order[pivotRow]!, order[rank]!];
+      for (let k = 0; k < rank; k++) {
+        [lower[rank * n + k], lower[pivotRow * n + k]] = [lower[pivotRow * n + k]!, lower[rank * n + k]!];
+      }
       trace?.operations.push({ kind: 'swap', row: rank, source: pivotRow });
     }
     minPivot = Math.min(minPivot, pivotMagnitude);
@@ -96,6 +104,7 @@ export function solveLinearSystem(
       const offset = row * width;
       const factor = aug[offset + col]! / aug[pivot + col]!;
       if (factor === 0) continue;
+      lower[row * n + col] = factor;
       aug[offset + col] = 0;
       for (let k = col + 1; k < width; k++) {
         if (aug[pivot + k] !== 0) aug[offset + k]! -= factor * aug[pivot + k]!;
@@ -134,17 +143,28 @@ export function solveLinearSystem(
     trace?.backSubstitution.push({ index: row, rhs, substitutedSum, divisor, scaledValue: value });
   }
 
+  refine(equilibrated, vectorB, rows, lower, aug, order, scaled, n);
+  let largest = 0;
+  for (let col = 0; col < n; col++) {
+    solution[col] = scaled[col]! / cols[col]!;
+    if (!Number.isFinite(solution[col])) return fail('out_of_range', rank);
+    largest = Math.max(largest, Math.abs(scaled[col]!));
+  }
+
   let maxResidual = 0;
   let maxRelativeError = 0;
   for (let row = 0; row < n; row++) {
     const b = vectorB[row]! / rows[row]!;
     let predicted = 0;
+    // Backward error against |A||x| + |b|. A row whose exact terms are all zero only holds rounding noise.
     let errorScale = Math.abs(b);
+    let rowPeak = 0;
     for (let col = 0; col < n; col++) {
-      const term = (matrixA[row * n + col]! / rows[row]! / cols[col]!) * scaled[col]!;
-      predicted += term;
-      errorScale = Math.max(errorScale, Math.abs(term));
+      const coefficient = equilibrated[row * n + col]!;
+      predicted += coefficient * scaled[col]!;
+      rowPeak = Math.max(rowPeak, Math.abs(coefficient));
     }
+    errorScale = Math.max(errorScale, rowPeak * largest);
     const difference = Math.abs(predicted - b);
     const residual = difference * rows[row]!;
     if (!Number.isFinite(residual) || !Number.isFinite(errorScale)) return fail('out_of_range', rank);
@@ -159,4 +179,46 @@ export function solveLinearSystem(
     status: 'unique', solution, maxResidual, conditionEstimate, rankA: rank, rankAugmented: rank, dimension: n, trace,
     warning: conditionEstimate > 1e9 ? 'El sistema equilibrado presenta pivotes de magnitudes muy diferentes.' : undefined,
   };
+}
+
+/** Iterative refinement with a compensated residual; keeps the last improvement only. */
+function refine(
+  equilibrated: Float64Array, vectorB: Float64Array, rows: Float64Array, lower: Float64Array,
+  upper: Float64Array, order: number[], x: Float64Array, n: number,
+): void {
+  const residualOf = (candidate: Float64Array) => {
+    const residual = new Float64Array(n);
+    let size = 0;
+    for (let row = 0; row < n; row++) {
+      let sum = vectorB[row]! / rows[row]!, correction = 0, reach = Math.abs(sum);
+      for (let col = 0; col < n; col++) {
+        const coefficient = equilibrated[row * n + col]!;
+        if (coefficient === 0) continue;
+        const term = -coefficient * candidate[col]!;
+        const next = sum + term;
+        correction += Math.abs(sum) >= Math.abs(term) ? (sum - next) + term : (term - next) + sum;
+        sum = next;
+        reach = Math.max(reach, Math.abs(term));
+      }
+      residual[row] = sum + correction;
+      if (reach) size = Math.max(size, Math.abs(residual[row]!) / reach);
+    }
+    return { residual, size };
+  };
+  let current = residualOf(x);
+  for (let pass = 0; pass < 3 && current.size > Number.EPSILON; pass++) {
+    const delta = Float64Array.from(order, row => current.residual[row]!);
+    for (let row = 0; row < n; row++) {
+      for (let col = 0; col < row; col++) delta[row]! -= lower[row * n + col]! * delta[col]!;
+    }
+    for (let row = n - 1; row >= 0; row--) {
+      for (let col = row + 1; col < n; col++) delta[row]! -= upper[row * (n + 1) + col]! * delta[col]!;
+      delta[row]! /= upper[row * (n + 1) + row]!;
+    }
+    const candidate = x.map((value, index) => value + delta[index]!);
+    const next = residualOf(candidate);
+    if (!(next.size < current.size)) return;
+    x.set(candidate);
+    current = next;
+  }
 }

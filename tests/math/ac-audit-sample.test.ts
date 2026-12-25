@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 import { solveAcMna, type AcBranch, type AcComplex } from '../../src/core/math/acMna.ts';
 import networks from './fixtures/ac-audit-sample.json';
 
-const retainedRefusals = new Map([['12/70', 'N13'], ['12/80', 'N4'], ['12/100', 'N7']]);
-const recovered = new Set(['6/0', '6/60', '6/80', '6/140', '12/90']);
+const retainedRefusals = new Map([['12/80', 'N16']]);
+const recovered = new Set(['6/0', '6/60', '6/80', '6/140', '12/70', '12/90', '12/100']);
 const tolerance = 1e-6;
 const magnitude = (z: AcComplex) => Math.hypot(z.re, z.im);
 function relativeError(value: AcComplex, [re = 0, im = 0]: number[]) {

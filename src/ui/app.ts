@@ -1148,7 +1148,7 @@ export class OhmniaLabApp {
     const rtStr =
       mna.totalResistance !== null && Number.isFinite(mna.totalResistance)
         ? formatPresentedQuantity(mna.totalResistance, 'resistance', this.presentation).full
-        : '—';
+        : mna.totalResistance === Infinity ? '∞ (abierto)' : '—';
     const itStr =
       mna.totalCurrent !== null
         ? formatPresentedQuantity(mna.totalCurrent, 'current', this.presentation).full
