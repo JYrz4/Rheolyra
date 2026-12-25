@@ -49,6 +49,22 @@ test('Spanish parsing, incompatible dimensions, micro aliases',()=>{
   assert.equal(parseNumericToken('1,2,3'),null);assert.equal(parseValueWithUnit('1,2 mA','voltage').ok,false);
   assert.deepEqual(parseValueWithUnit('3 μA','current'),parseValueWithUnit('3 uA','current'));
 });
+test('Spanish grouped thousands, resistor marks and no silent underflow',()=>{
+  assert.equal(parseNumericToken('1.200'),1200);
+  assert.equal(parseNumericToken('1.234.567'),1234567);
+  assert.equal(parseNumericToken('1,200'),1.2);
+  assert.equal(parseNumericToken('0.001'),0.001);
+  assert.equal(parseNumericToken('1.200e-3'),0.0012);
+  assert.equal(parseNumericToken('1 2'),null);
+  assert.equal(parseNumericToken('1e-400'),null);
+  assert.equal(parseNumericToken('0e-400'),0);
+  assert.equal(parseValueWithUnit('1.200 Ω','resistance').value,1200);
+  assert.equal(parseValueWithUnit('4k7','resistance').value,4700);
+  assert.equal(parseValueWithUnit('4R7 Ω','resistance').value,4.7);
+  assert.equal(parseValueWithUnit('2M2','resistance').value,2200000);
+  assert.equal(parseValueWithUnit('4k7','voltage').ok,false);
+  assert.equal(parseValueWithUnit('1e-320 nA','current').ok,false);
+});
 test('finite extremes, underflow/overflow fallback and unknowns',()=>{
   const p=defaultPresentation();
   for(const value of [null,undefined,NaN,Infinity,-Infinity]) assert.equal(formatPresentedQuantity(value,'power',p).full,'—');

@@ -63,11 +63,12 @@ export interface ParseError {
 
 /**
  * Parses a numeric token supporting Spanish comma decimal ("5,45"),
- * Spanish thousands + comma ("1.200,5"), English dot ("5.45"),
- * and scientific notation ("1,2e-3"). Rejects ambiguous multi-dot or multi-comma tokens.
+ * Spanish thousands ("1.200" or "1.200,5"), other decimal dots ("5.45", "0.001"),
+ * and scientific notation ("1,2e-3" or "1.200e-3"). For plain ambiguous grouped
+ * dots the Spanish convention wins; use a decimal comma for three decimal digits.
  */
 export function parseNumericToken(raw: string): number | null {
-  const trimmed = raw.trim().replace(/\s+/g, '');
+  const trimmed = raw.trim();
   if (!trimmed) return null;
 
   // Separate mantissa and optional exponent
@@ -119,11 +120,17 @@ export function parseNumericToken(raw: string): number | null {
     if (parts[0] === '' && parts[1] === '') return null;
     normalizedMantissa = (parts[0] || '0') + '.' + parts[1];
   } else if (hasDot) {
-    const parts = mantissa.split('.');
-    if (parts.length !== 2) return null;
-    if (!/^\d*$/.test(parts[0]!) || !/^\d+$/.test(parts[1]!)) return null;
-    if (parts[0] === '' && parts[1] === '') return null;
-    normalizedMantissa = (parts[0] || '0') + '.' + parts[1];
+    // Spanish grouping takes precedence for plain tokens with a non-zero
+    // first group and groups of exactly three digits. Scientific notation
+    // always uses its mantissa as a decimal, not as thousands grouping.
+    if (expPart === undefined && /^[1-9]\d{0,2}(?:\.\d{3})+$/.test(mantissa)) {
+      normalizedMantissa = mantissa.replace(/\./g, '');
+    } else {
+      const parts = mantissa.split('.');
+      if (parts.length !== 2) return null;
+      if (!/^\d*$/.test(parts[0]!) || !/^\d+$/.test(parts[1]!)) return null;
+      normalizedMantissa = (parts[0] || '0') + '.' + parts[1];
+    }
   } else {
     if (!/^\d+$/.test(mantissa)) return null;
   }
@@ -136,11 +143,14 @@ export function parseNumericToken(raw: string): number | null {
 
   const parsed = Number(normalized);
   if (!Number.isFinite(parsed)) return null;
+  // Non-zero mantissas rounded to zero would fabricate a zero source or a
+  // short/resistance. Exact zero, including signed zero, remains valid.
+  if (parsed === 0 && /[1-9]/.test(normalizedMantissa)) return null;
   return parsed;
 }
 
 /**
- * Parses a value + optional unit string (e.g. "54,54 mA", "100 kΩ", "12V", "22 uA", "4k7" is not assumed unless standard).
+ * Parses a value + optional unit string (e.g. "54,54 mA", "100 kΩ", "12V", "22 uA", resistor codes such as "4k7", "4R7" and "2M2").
  */
 export function parseValueWithUnit(
   input: string,
@@ -150,6 +160,19 @@ export function parseValueWithUnit(
   const cleaned = input.trim();
   if (!cleaned) {
     return { ok: false, error: 'El valor no puede estar vacío.' };
+  }
+
+  // IEC/letter decimal marks are supported only in resistance values.
+  // An explicit Ω suffix is allowed; the letter determines the scale.
+  if (expectedKind === 'resistance') {
+    const marked = cleaned.match(/^([+-]?\d+)([rRkKmMG])(\d+)\s*(?:Ω|ohmios?|ohms?)?$/i);
+    if (marked) {
+      const letter = marked[2]!;
+      const prefix = letter === 'r' || letter === 'R' ? '' : letter === 'K' ? 'k' : letter;
+      if (PREFIX_FACTORS[prefix] !== undefined) {
+        return parseValueWithUnit(`${marked[1]},${marked[3]} ${prefix}Ω`, expectedKind);
+      }
+    }
   }
 
   // Match leading numeric expression (digits, separators, optional sign and exponent)
@@ -182,8 +205,8 @@ export function parseValueWithUnit(
   const value = Number(`1e${exponent}`) === parsedUnit.factor
     ? Number(`${mantissa}e${Number(typedExponent) + exponent}`)
     : rawNumber * parsedUnit.factor;
-  if (!Number.isFinite(value)) {
-    return { ok: false, error: 'El valor resultante desborda el rango numérico.' };
+  if (!Number.isFinite(value) || (value === 0 && rawNumber !== 0)) {
+    return { ok: false, error: 'El valor resultante queda fuera del rango numérico (desbordamiento o subdesbordamiento).' };
   }
 
   return {
