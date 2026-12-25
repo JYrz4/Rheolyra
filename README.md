@@ -2,7 +2,7 @@
 
 [Español](README.es.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Rheolyra is an offline browser laboratory for drawing and analysing linear DC circuits and sinusoidal AC circuits in steady state. The DC laboratory includes academic methods, guided work, exercises and exams. The AC laboratory includes reactive components, RMS phasors, differential probes, and linear or logarithmic frequency sweeps with Bode plots.
+Rheolyra is an open-source educational project built by a student, for students. It is an offline browser laboratory for drawing and analysing linear DC circuits and sinusoidal AC circuits in steady state. The DC laboratory includes academic methods, guided work, exercises and exams. The AC laboratory includes reactive components, RMS phasors, differential probes, and linear or logarithmic frequency sweeps with Bode plots.
 
 **Rheolyra 1.4.0** · [Release notes](docs/RELEASE-1.4.0.md#english) · [Change log](CHANGELOG.md) · [AC guide](docs/AC-EXPERIMENTAL.md).
 
@@ -44,4 +44,4 @@ On Linux, install the browser's system dependencies if your distribution needs t
 
 Rheolyra uses ideal linear circuit models. AC results use RMS values, a common frequency and the passive sign convention. Sweeps allow up to 256 samples, with gaps where the solver cannot authorise a result. Time-domain simulation and nonlinear devices are outside this release. Report output and circuit diagrams can be exported as files for use outside the application. The project includes the [MIT licence](LICENSE) and separate third-party notices.
 
-Rheolyra was developed with AI coding assistants under the maintainer's direction. It was previously developed under the working name *Ohmnia*, which some internal identifiers keep for compatibility with existing libraries and backups. See [provenance and AI-assisted development](docs/PROVENANCE.md).
+Rheolyra was developed with AI coding assistants under the maintainer's direction. It evolved from *Ohmnia* and *Ohmnia-OSS*, earlier versions developed before the current Rheolyra repository was established. Those repositories are archived privately as historical predecessors, so the commit dates in this repository do not represent the entire development timeline. Some internal identifiers retain the Ohmnia name for compatibility with existing libraries and backups. See [provenance and AI-assisted development](docs/PROVENANCE.md).
