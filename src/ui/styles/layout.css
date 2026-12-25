@@ -112,6 +112,7 @@ html, body {
 .btn-primary:hover {
   filter: brightness(1.12);
   background: var(--accent-petrol);
+  color: #ffffff;
 }
 
 .btn-mint {

@@ -21,6 +21,10 @@ Las pruebas de referencia comparan las magnitudes calculadas con resultados inde
 
 Usa `npm run test:quick` para las comprobaciones habituales, `npm run test:audit` para los barridos y `npm run verify:all` para la validación completa. Las capturas regeneradas se guardan bajo `test-results/`. Revisa y copia manualmente a `docs/screenshots/` las que deban formar parte de la documentación.
 
+## Contraste con un oráculo independiente
+
+`python tests/oracle/exact_check.py --cases 1000 --seed 1` genera circuitos aleatorios, los resuelve con aritmética racional exacta (sólo la biblioteca estándar de Python) y compara cada tensión y corriente con el motor de TypeScript. Termina con error si una diferencia relativa supera `--max-error` o si se acepta un circuito singular. El error se mide sobre cada magnitud, así que con valores entre 1 mΩ y 1 GΩ alguna corriente ínfima puede superar 10⁻⁶ (el resumen indica si el motor avisó). Requiere Python 3.11 y Node.js 24; no forma parte de `verify:all`.
+
 ## Capturas documentales
 
 Las capturas de [docs/screenshots](screenshots/) se generan en Chromium con datos sintéticos. Después de compilar, usa `npm run test:e2e:docs` para las diez capturas generales y `npm run test:e2e -- tests/e2e/ac-frequency.spec.ts -g "plots a real filter"` para las de fasores y Bode.

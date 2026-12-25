@@ -1,5 +1,13 @@
 # Changelog
 
+## [Sin publicar] — Correcciones de la auditoría RHE-300
+
+- Las corrientes de elementos con valores muy dispares (por ejemplo 1 µΩ en serie con 1 GΩ) ya no se obtienen restando potenciales casi iguales. El error llegaba al 3,6 % sin que las comprobaciones lo señalaran. La tolerancia de KCL, KVL y potencia se mide ahora contra las magnitudes reales del circuito.
+- Las ramas por las que no puede circular corriente se detectan en el grafo y valen exactamente cero, en DC y AC. Dejan de rechazarse circuitos válidos y una resistencia total abierta se presenta como infinita. Mallas, Thévenin y superposición coinciden con el resultado directo en esos casos.
+- El almacenamiento vuelve a abrirse si otra pestaña cierra la conexión, y los errores de almacenamiento de la biblioteca se muestran.
+- El borrado permanente pide una segunda pulsación. El separador de paneles se maneja con el teclado. Se corrigen nombres accesibles, contrastes del tema claro y etiquetas del informe.
+- Añade un contraste independiente con aritmética racional exacta en `tests/oracle/`.
+
 ## [1.4.0] — Laboratorio de corriente alterna
 
 - Integra el análisis sinusoidal lineal en régimen permanente en el editor, con condensadores, inductores, fuentes sinusoidales e instrumentos ideales. Incluye fasores RMS, potencia compleja y procedimientos de resolución.

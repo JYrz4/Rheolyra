@@ -184,7 +184,7 @@ def main():
         if worst[0] > args.max_error:
             print("  peor:", json.dumps(worst[1]))
         failed |= bool(bad or false_ok)
-    sys.exit(failed)
+    sys.exit(bool(failed))
 
 
 if __name__ == "__main__":
