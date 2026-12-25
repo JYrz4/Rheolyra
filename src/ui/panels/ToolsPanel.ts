@@ -46,18 +46,18 @@ export function renderToolsPanel(container: HTMLElement): void {
       <section class="card">
         <h3>Código de colores de resistencias (4 y 5 bandas)</h3>
         <div style="margin-bottom:6px">
-          <select class="input-ctrl" id="rc-mode" style="width:auto">
+          <select class="input-ctrl" id="rc-mode" aria-label="Número de bandas" style="width:auto">
             <option value="4">4 bandas</option>
             <option value="5">5 bandas</option>
           </select>
         </div>
         <div id="rc-svg-host" style="margin:6px 0"></div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px">
-          <select class="input-ctrl" id="rc-b1">${mkOpts(digitColors, 'brown')}</select>
-          <select class="input-ctrl" id="rc-b2">${mkOpts(digitColors, 'black')}</select>
-          <select class="input-ctrl" id="rc-b3" style="display:none">${mkOpts(digitColors, 'black')}</select>
-          <select class="input-ctrl" id="rc-mult">${mkOpts(multColors, 'brown')}</select>
-          <select class="input-ctrl" id="rc-tol">${mkOpts(tolColors, 'gold')}</select>
+          <select class="input-ctrl" id="rc-b1" aria-label="Primera banda">${mkOpts(digitColors, 'brown')}</select>
+          <select class="input-ctrl" id="rc-b2" aria-label="Segunda banda">${mkOpts(digitColors, 'black')}</select>
+          <select class="input-ctrl" id="rc-b3" aria-label="Tercera banda" style="display:none">${mkOpts(digitColors, 'black')}</select>
+          <select class="input-ctrl" id="rc-mult" aria-label="Banda multiplicadora">${mkOpts(multColors, 'brown')}</select>
+          <select class="input-ctrl" id="rc-tol" aria-label="Banda de tolerancia">${mkOpts(tolColors, 'gold')}</select>
         </div>
         <div id="rc-out" style="margin-top:8px;font-family:var(--font-mono);color:var(--accent-mint);font-weight:700"></div>
       </section>
@@ -135,7 +135,7 @@ export function renderToolsPanel(container: HTMLElement): void {
             <strong style="font-size:12.5px">${esc(ex.title)}</strong>
             <p style="font-size:11.5px;color:var(--text-secondary);margin:3px 0">${esc(ex.prompt)}</p>
             <div style="display:flex;gap:5px">
-              <input class="input-ctrl" data-prac-in="${ex.id}" placeholder="Respuesta (${ex.unitHint})"/>
+              <input class="input-ctrl" data-prac-in="${ex.id}" aria-label="Respuesta (${ex.unitHint})" placeholder="Respuesta (${ex.unitHint})"/>
               <button class="btn" data-prac-check="${ex.id}">Verificar</button>
             </div>
             <div data-prac-msg="${ex.id}" style="font-size:11.5px;margin-top:3px"></div>
@@ -162,7 +162,7 @@ export function renderToolsPanel(container: HTMLElement): void {
     <!-- Glossary -->
     <h3 style="margin:18px 0 8px">Glosario eléctrico</h3>
     <div class="card">
-      <input class="input-ctrl" id="gloss-search" placeholder="Filtrar término..." style="max-width:280px;margin-bottom:8px"/>
+      <input class="input-ctrl" id="gloss-search" aria-label="Filtrar término del glosario" placeholder="Filtrar término..." style="max-width:280px;margin-bottom:8px"/>
       <div id="gloss-list">
         ${GLOSSARY_TERMS.map(
           (g) => `

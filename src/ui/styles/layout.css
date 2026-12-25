@@ -271,7 +271,7 @@ kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--bo
 }
 
 .tool-btn.is-active {
-  background: rgba(14, 116, 144, 0.25);
+  background: rgba(14, 116, 144, 0.12);
   border-color: var(--accent-cyan);
   color: var(--accent-cyan);
   font-weight: 600;
@@ -476,11 +476,12 @@ kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--bo
   width: 5px;
   background: var(--border-subtle);
   cursor: col-resize;
+  touch-action: none;
   flex-shrink: 0;
   transition: background 0.12s;
 }
 
-.resizer-v:hover, .resizer-v.is-dragging {
+.resizer-v:hover, .resizer-v:focus-visible, .resizer-v.is-dragging {
   background: var(--accent-cyan);
 }
 

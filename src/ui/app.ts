@@ -600,8 +600,12 @@ export class OhmniaLabApp {
         }
       });
       host.querySelector('#draft-discard')?.addEventListener('click', async () => {
-        await this.repo.discardDraft(d);
-        this.pendingDraft = (await this.repo.listDrafts())[0] ?? null;
+        try {
+          await this.repo.discardDraft(d);
+          this.pendingDraft = (await this.repo.listDrafts())[0] ?? null;
+        } catch (err) {
+          this.storageError = (err as Error).message;
+        }
         this.renderBanner();
       });
       return;
@@ -808,10 +812,15 @@ export class OhmniaLabApp {
           void this.switchDiagramSafely(draft.diagram, draft.baseRevision, 'draft_protected', draft.baseRevisionId, draft, 'lab');
         },
         onOpenSnapshot: async (snapshot) => {
-          const current = await this.repo.getProject(snapshot.projectId);
-          if (await this.switchDiagramSafely(snapshot.diagram, current?.revision ?? 0, 'clean', current?.revisionId, undefined, 'lab')) {
-            this.schedulePersistence();
-            this.cancelAutosaveTimer(); // A preview of history only becomes a revision on explicit Save.
+          try {
+            const current = await this.repo.getProject(snapshot.projectId);
+            if (await this.switchDiagramSafely(snapshot.diagram, current?.revision ?? 0, 'clean', current?.revisionId, undefined, 'lab')) {
+              this.schedulePersistence();
+              this.cancelAutosaveTimer(); // A preview of history only becomes a revision on explicit Save.
+            }
+          } catch (err) {
+            this.storageError = (err as Error).message;
+            this.renderBanner();
           }
         },
         onTrashProject: async (id) => {
@@ -826,14 +835,24 @@ export class OhmniaLabApp {
           }
         },
         onRestoreTrash: async (id) => {
-          await this.repo.restoreFromTrash(id);
-          await this.refreshLibraryData();
-          this.renderMainArea();
+          try {
+            await this.repo.restoreFromTrash(id);
+            await this.refreshLibraryData();
+            this.renderMainArea();
+          } catch (err) {
+            this.storageError = (err as Error).message;
+            this.renderBanner();
+          }
         },
         onDeleteTrashPermanent: async (id) => {
-          await this.repo.deleteFromTrashPermanently(id);
-          await this.refreshLibraryData();
-          this.renderMainArea();
+          try {
+            await this.repo.deleteFromTrashPermanently(id);
+            await this.refreshLibraryData();
+            this.renderMainArea();
+          } catch (err) {
+            this.storageError = (err as Error).message;
+            this.renderBanner();
+          }
         },
         onOpenBackupModal: () => {
           (this.root.querySelector('#btn-backup') as HTMLButtonElement | null)?.click();
@@ -935,7 +954,7 @@ export class OhmniaLabApp {
         <div class="hud-strip" id="hud-strip"></div>
       </section>
 
-      <div class="resizer-v" id="pane-resizer" role="separator" aria-orientation="vertical"></div>
+      <div class="resizer-v" id="pane-resizer" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Ancho del panel de resultados" aria-controls="right-pane"></div>
 
       <section class="right-pane" id="right-pane">
         <div class="inspector-bar" id="inspector-bar"></div>
@@ -1095,21 +1114,28 @@ export class OhmniaLabApp {
 
     const resizer = main.querySelector('#pane-resizer') as HTMLElement;
     const rightPane = main.querySelector('#right-pane') as HTMLElement;
-    let resizing = false;
-    resizer.addEventListener('pointerdown', () => {
-      resizing = true;
+    const resizeTo = (width: number) => {
+      const maximum = window.innerWidth * 0.65;
+      const next = Math.round(Math.max(300, Math.min(maximum, width)));
+      rightPane.style.width = `${next}px`;
+      resizer.setAttribute('aria-valuemin', '300');
+      resizer.setAttribute('aria-valuemax', String(Math.round(maximum)));
+      resizer.setAttribute('aria-valuenow', String(next));
+    };
+    resizer.setAttribute('aria-valuenow', String(Math.round(rightPane.getBoundingClientRect().width)));
+    // Capture keeps the drag on the separator itself, so nothing outlives this render.
+    resizer.addEventListener('pointerdown', (ev) => {
+      resizer.setPointerCapture(ev.pointerId);
       resizer.classList.add('is-dragging');
     });
-    window.addEventListener('pointermove', (ev) => {
-      if (!resizing) return;
-      const w = Math.max(300, Math.min(window.innerWidth * 0.65, window.innerWidth - ev.clientX));
-      rightPane.style.width = `${w}px`;
+    resizer.addEventListener('pointermove', (ev) => {
+      if (resizer.hasPointerCapture(ev.pointerId)) resizeTo(window.innerWidth - ev.clientX);
     });
-    window.addEventListener('pointerup', () => {
-      if (resizing) {
-        resizing = false;
-        resizer.classList.remove('is-dragging');
-      }
+    resizer.addEventListener('lostpointercapture', () => resizer.classList.remove('is-dragging'));
+    resizer.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+      ev.preventDefault();
+      resizeTo(rightPane.getBoundingClientRect().width + (ev.key === 'ArrowLeft' ? 24 : -24));
     });
 
     this.renderHud();
