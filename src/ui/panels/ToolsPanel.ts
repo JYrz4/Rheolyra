@@ -152,7 +152,7 @@ export function renderToolsPanel(container: HTMLElement): void {
         (f) => `
         <div class="card">
           <h3>${esc(f.title)}</h3>
-          <div class="katex-block">${katex.renderToString(f.latex, { displayMode: true, throwOnError: false, trust: false, maxSize: 500, maxExpand: 100 })}</div>
+          <div class="katex-block" tabindex="0" role="group" aria-label="Expresión matemática desplazable">${katex.renderToString(f.latex, { displayMode: true, throwOnError: false, trust: false, maxSize: 500, maxExpand: 100 })}</div>
           <p style="font-size:11.5px;color:var(--text-muted);margin:0">${esc(f.notes)}</p>
         </div>
       `,

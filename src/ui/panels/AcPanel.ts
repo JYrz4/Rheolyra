@@ -35,7 +35,7 @@ function magnitudeRows(report: Extract<AcCircuitReport, {kind: 'ready'}>): strin
 }
 
 function table(headers: string[], rows: string[][]) {
-  return '<div class="ac-table-scroll"><table class="ac-table"><thead><tr>' + headers.map(cell =>
+  return '<div class="ac-table-scroll" tabindex="0" role="region" aria-label="Tabla desplazable de corriente alterna"><table class="ac-table"><thead><tr>' + headers.map(cell =>
     '<th scope="col">' + escape(cell) + '</th>').join('') + '</tr></thead><tbody>' +
     rows.map(row => '<tr>' + row.map(cell => '<td>' + escape(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
 }

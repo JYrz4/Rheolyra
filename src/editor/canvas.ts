@@ -126,6 +126,7 @@ export class CircuitCanvasController {
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'circuit-svg');
     svg.setAttribute('tabindex', '0');
+    svg.setAttribute('role', 'group');
     svg.setAttribute('aria-label', `Lienzo interactivo de circuitos ${PRODUCT_NAME}`);
 
     svg.innerHTML = `
@@ -642,8 +643,9 @@ export class CircuitCanvasController {
       }
     }
 
-    if (compEl) {
-      const cid = compEl.getAttribute('data-component-id')!;
+    const clickedComponentId = compEl?.getAttribute('data-component-id') ?? termEl?.getAttribute('data-component-parent');
+    if (clickedComponentId) {
+      const cid = clickedComponentId;
       if (ev.shiftKey) {
         if (this.selectedIds.has(cid)) this.selectedIds.delete(cid);
         else this.selectedIds.add(cid);
@@ -861,9 +863,10 @@ export class CircuitCanvasController {
     }
 
     // Double-click switch toggles open/closed
-    const compEl = (ev.target as Element | null)?.closest('[data-component-id]');
-    if (compEl) {
-      const cid = compEl.getAttribute('data-component-id')!;
+    const target = ev.target as Element | null;
+    const cid = target?.closest('[data-component-id]')?.getAttribute('data-component-id') ??
+      target?.closest('[data-terminal-id]')?.getAttribute('data-component-parent');
+    if (cid) {
       const comp = this.diagram.components.find((c) => c.id === cid);
       if (comp?.type === 'switch') {
         this.commitMutation((d) => {
@@ -950,8 +953,12 @@ export class CircuitCanvasController {
       element.focus();
       return;
     }
-    if (!ctrl && key === 'enter') {
-      const element = (ev.target as SVGElement);
+    const focusTarget = ev.target as SVGElement;
+    const focusedSwitch = this.diagram.components.some(c => c.id === focusTarget.dataset.componentId && c.type === 'switch');
+    // Enter selects, and Space activates controls. Preserve the existing
+    // Space shortcut (toggle the selected switch) when the switch is focused.
+    if (!ctrl && (key === 'enter' || (key === ' ' && focusTarget !== this.svgEl && !focusedSwitch))) {
+      const element = focusTarget;
       if (element === this.svgEl) {
         ev.preventDefault();
         const first = this.svgEl.querySelector<SVGElement>('[data-component-id][data-keyboard-label]') ?? this.keyboardTargets()[0];
@@ -1015,6 +1022,7 @@ export class CircuitCanvasController {
     }
     if (key === ' ') {
       ev.preventDefault();
+      if (focusedSwitch && focusTarget.dataset.componentId) this.setSelectedIds([focusTarget.dataset.componentId]);
       this.toggleSwitchSelected();
       return;
     }
@@ -1089,7 +1097,7 @@ export class CircuitCanvasController {
       const pathD = paths.get(wire.id) ?? '';
       const isSelected = this.selectedIds.has(wire.id);
       wiresHtml.push(`
-        <g data-wire-id="${wire.id}" tabindex="-1" role="button" aria-label="Cable" data-keyboard-label="wire:${wire.id}" class="wire-group ${isSelected ? 'is-selected' : ''}">
+        <g data-wire-id="${wire.id}" tabindex="-1" role="button" aria-label="Cable" aria-pressed="${isSelected}" data-keyboard-label="wire:${wire.id}" class="wire-group ${isSelected ? 'is-selected' : ''}">
           <path d="${pathD}" class="wire-hit"/>
           <path d="${pathD}" class="wire-stroke"/>
         </g>
@@ -1153,8 +1161,10 @@ export class CircuitCanvasController {
           <g transform="rotate(${comp.rotation})">
             ${inner}
           </g>
-          ${termDots}
           ${liveBadge}
+        </g>
+        <g transform="translate(${comp.x},${comp.y})" class="terminal-layer">
+          ${termDots}
         </g>
       `);
     }
@@ -1165,7 +1175,7 @@ export class CircuitCanvasController {
     for (const j of this.diagram.junctions) {
       const isSel = this.selectedIds.has(j.id);
       juncHtml.push(
-        `<circle cx="${j.x}" cy="${j.y}" r="5" data-junction-id="${j.id}" tabindex="-1" role="button" aria-label="Unión" data-keyboard-label="junction:${j.id}" class="junction-dot ${isSel ? 'is-selected' : ''}"/>`,
+        `<circle cx="${j.x}" cy="${j.y}" r="5" data-junction-id="${j.id}" tabindex="-1" role="button" aria-label="Unión" aria-pressed="${isSel}" data-keyboard-label="junction:${j.id}" class="junction-dot ${isSel ? 'is-selected' : ''}"/>`,
       );
     }
     this.junctionsLayer.innerHTML = juncHtml.join('');

@@ -156,11 +156,11 @@ export function renderLibraryPanel(
     </div>
 
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-      <button class="mode-btn ${state.tab === 'saved' ? 'is-active' : ''}" data-lib-tab="saved">Mis proyectos (${projects.length})</button>
-      <button class="mode-btn ${state.tab === 'examples' ? 'is-active' : ''}" data-lib-tab="examples">Ejemplos opcionales (${curated.length})</button>
-      <button class="mode-btn ${state.tab === 'trash' ? 'is-active' : ''}" data-lib-tab="trash">Papelera (${trash.length})</button>
-      <button class="mode-btn ${state.tab === 'drafts' ? 'is-active' : ''}" data-lib-tab="drafts">Borradores (${drafts.length})</button>
-      <button class="mode-btn ${state.tab === 'snapshots' ? 'is-active' : ''}" data-lib-tab="snapshots">Instantáneas (${snapshots.length})</button>
+      <button class="mode-btn ${state.tab === 'saved' ? 'is-active' : ''}" data-lib-tab="saved" aria-pressed="${state.tab === 'saved'}">Mis proyectos (${projects.length})</button>
+      <button class="mode-btn ${state.tab === 'examples' ? 'is-active' : ''}" data-lib-tab="examples" aria-pressed="${state.tab === 'examples'}">Ejemplos opcionales (${curated.length})</button>
+      <button class="mode-btn ${state.tab === 'trash' ? 'is-active' : ''}" data-lib-tab="trash" aria-pressed="${state.tab === 'trash'}">Papelera (${trash.length})</button>
+      <button class="mode-btn ${state.tab === 'drafts' ? 'is-active' : ''}" data-lib-tab="drafts" aria-pressed="${state.tab === 'drafts'}">Borradores (${drafts.length})</button>
+      <button class="mode-btn ${state.tab === 'snapshots' ? 'is-active' : ''}" data-lib-tab="snapshots" aria-pressed="${state.tab === 'snapshots'}">Instantáneas (${snapshots.length})</button>
       <input class="input-ctrl" style="max-width:240px;margin-left:auto" aria-label="Buscar por nombre o etiqueta" placeholder="Buscar por nombre o etiqueta..." value="${esc(state.searchQuery)}" data-action="lib-search"/>
       <select class="input-ctrl" style="width:140px" aria-label="Filtrar por dificultad" data-action="lib-diff">
         <option value="all" ${state.difficultyFilter === 'all' ? 'selected' : ''}>Todas las dificultades</option>

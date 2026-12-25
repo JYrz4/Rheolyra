@@ -28,7 +28,7 @@ export function openBackupModal(
         <strong>Copias de seguridad portátiles e IndexedDB</strong>
         <button class="btn" data-close-modal>Cerrar</button>
       </div>
-      <div class="modal-body">
+      <div class="modal-body" tabindex="0" role="region" aria-label="Opciones de copia de seguridad">
         <div class="why-box" style="margin-bottom:12px">
           <strong>Límites de IndexedDB y alcance del cifrado:</strong>
           IndexedDB almacena tus circuitos localmente por navegador y origen (sin nube). Si borras los datos del sitio o cambias de equipo/puerto, esos datos locales no estarán disponibles. El cifrado opcional protege <strong>únicamente</strong> el archivo <code>.json</code> exportado; la base IndexedDB local no está cifrada por Rheolyra.
@@ -225,7 +225,7 @@ export function openReportModal(root: HTMLElement, reportHtml: string): void {
           <button class="btn" data-close-modal>Cerrar</button>
         </div>
       </div>
-      <div class="modal-body printable-report-root">
+      <div class="modal-body printable-report-root" tabindex="0" role="region" aria-label="Vista previa del informe imprimible">
         ${reportHtml}
       </div>
     </div>

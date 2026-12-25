@@ -167,7 +167,7 @@ export function renderStepsPanel(
         state.guidedMode && sec.whyNote
           ? `<div class="why-box"><strong>¿Por qué se aplica?</strong> ${esc(sec.whyNote)}</div>`
           : '';
-      const mathBlock = (tex: string) => '<div class="katex-block">' + renderLatex(shownTex(tex)) + '</div>';
+      const mathBlock = (tex: string) => '<div class="katex-block" tabindex="0" role="group" aria-label="Expresión matemática desplazable">' + renderLatex(shownTex(tex)) + '</div>';
       const split = sec.reopenBlockStart ?? sec.latexBlocks.length;
       const latexHtml = paged(sec.latexBlocks.slice(0, split), mathBlock, 'Ver ecuaciones', 12);
       const reopenHtml = split < sec.latexBlocks.length
@@ -203,7 +203,7 @@ export function renderStepsPanel(
           )
           .join('');
         matrixHtml = `
-          <div class="mag-table-wrap" style="margin-top:8px">
+          <div class="mag-table-wrap" tabindex="0" role="region" aria-label="Tabla desplazable de magnitudes" style="margin-top:8px">
             <table class="mag-table">
               <caption>Matriz inicial del sistema</caption>
               <thead><tr><th>Ecuación</th>${md.unknownLabels.map((l) => `<th>${esc(l)}</th>`).join('')}<th>RHS</th></tr></thead>

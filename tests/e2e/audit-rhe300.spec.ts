@@ -31,6 +31,33 @@ test.describe('RHE-300', () => {
     await expect(page.locator('[data-lib-tab="trash"]')).toContainText('(0)');
   });
 
+  test('Spanish resistance and canvas controls have unambiguous keyboard semantics', async ({ page }) => {
+    await page.click('[data-tool="place_resistor"]');
+    const box = (await page.locator('.circuit-svg').boundingBox())!;
+    await page.mouse.click(box.x + 240, box.y + 200);
+    const part = page.locator('.comp-group').first();
+    await part.focus();
+    await page.keyboard.press('Enter');
+    await expect(part).toHaveAttribute('aria-pressed', 'true');
+    const value = page.locator('#insp-val');
+    await value.fill('1.200 Ω'); await value.press('Tab');
+    await expect(value).toHaveValue(/1,2 kΩ|1200 Ω/);
+    expect(await page.locator('.circuit-svg [role="button"] [role="button"]').count()).toBe(0);
+    await page.locator('.circuit-svg').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    expect(await page.evaluate(() => (document.activeElement as SVGElement).dataset.terminalId)).toBeTruthy();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.canvas-notice')).toContainText('Terminal de origen seleccionado');
+    await page.keyboard.press('Escape');
+    const tab = page.locator('[data-rtab="table"]');
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-rtab="steps"]')).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('#right-subpanel').focus();
+    await expect(page.locator('#right-subpanel')).toBeFocused();
+  });
+
   test('the pane separator works with keyboard and pointer', async ({ page }) => {
     const resizer = page.getByRole('separator', { name: 'Ancho del panel de resultados' });
     const width = () => page.locator('#right-pane').evaluate(el => el.getBoundingClientRect().width);
