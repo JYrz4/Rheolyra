@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.4.1, candidata sin publicar] — Correcciones RHE-300 y RHE-301
+## [1.4.1] — Correcciones RHE-300 y RHE-301
 
 - Las corrientes de elementos con valores muy dispares (por ejemplo 1 µΩ en serie con 1 GΩ) ya no se obtienen restando potenciales casi iguales. El error llegaba al 3,6 % sin que las comprobaciones lo señalaran. La tolerancia de KCL, KVL y potencia se mide ahora contra las magnitudes reales del circuito.
 - Las ramas por las que no puede circular corriente se detectan en el grafo y valen exactamente cero, en DC y AC. Dejan de rechazarse circuitos válidos y una resistencia total abierta se presenta como infinita. Mallas, Thévenin y superposición coinciden con el resultado directo en esos casos.
@@ -9,7 +9,7 @@
 - Añade un contraste independiente con aritmética racional exacta en `tests/oracle/`. Para redes DC pequeñas de escala extrema, contrasta y obtiene diferencias/corrientes mediante ecuaciones físicas racionales, con límite de tamaño, antes de redondear a float64.
 - Acelera la reducción serie/paralelo de nodos de grado alto. Corrige agrupación española de miles (1.200 Ω), coma decimal y marcas de resistencia (4k7); rechaza subdesbordamiento.
 - Separa terminales y componentes accesibles por teclado, estados de selección y regiones desplazables. Conserva el esquema 3 y el mismo origen de la familia 1.4.
-- Parametriza la versión del instalador de prueba sin cambiar su origen ni ruta lógica de biblioteca. Consulta [notas de la candidata](docs/RELEASE-1.4.1.md).
+- Parametriza la versión del instalador de prueba sin cambiar su origen ni ruta lógica de biblioteca. Consulta [notas de la versión](docs/RELEASE-1.4.1.md).
 
 ## [1.4.0] — Laboratorio de corriente alterna
 

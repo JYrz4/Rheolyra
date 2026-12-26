@@ -12,7 +12,7 @@ Rheolyra es un laboratorio de navegador sin conexión para dibujar y resolver ci
 
 ## Abrir la aplicación
 
-**Distribución.** Rheolyra 1.4.1 es una candidata correctiva privada (código fuente, no publicada). Sigue las instrucciones siguientes para compilarla o ejecutarla.
+**Distribución.** Rheolyra 1.4.1 es una actualización correctiva distribuida como código fuente. Sigue las instrucciones siguientes para compilarla o ejecutarla. El paquete portátil firmado y el instalador Windows de esta versión no están disponibles.
 
 **Windows 11 x64, desde código fuente (sin administrador).** Instala Node.js x64 oficial [24.24.0](https://nodejs.org/) según [`.node-version`](.node-version), con npm y PATH. Extrae íntegramente el ZIP del repositorio y abre PowerShell en su carpeta raíz (donde está `package.json`):
 
@@ -23,7 +23,7 @@ npm.cmd run build
 npm.cmd run start
 ```
 
-La primera instalación de dependencias requiere Internet. Cuando la consola confirme que el servidor está listo, abre `http://127.0.0.1:4178/` y deja abierta la consola (Ctrl+C para cerrar). Usa `npm.cmd`, sin desactivar las políticas de scripts de Windows. Si el puerto 4178 está ocupado, cierra la copia anterior conocida de Rheolyra, no procesos ajenos. Tras instalar dependencias, puedes usar `Iniciar-Rheolyra.cmd` de la carpeta extraída. Este lanzador de conveniencia no se ha ejecutado en Windows nativo para esta candidata.
+La primera instalación de dependencias requiere Internet. Cuando la consola confirme que el servidor está listo, abre `http://127.0.0.1:4178/` y deja abierta la consola (Ctrl+C para cerrar). Usa `npm.cmd`, sin desactivar las políticas de scripts de Windows. Si el puerto 4178 está ocupado, cierra la copia anterior conocida de Rheolyra, no procesos ajenos. Tras instalar dependencias, puedes usar `Iniciar-Rheolyra.cmd` de la carpeta extraída. El mantenedor ha probado este lanzador en Windows 11 con Node.js 24.24.0 y las dependencias necesarias.
 
 **Linux/macOS o desarrollo de interfaz.** Instala la versión fijada de Node y ejecuta estos comandos desde la raíz.
 
@@ -34,7 +34,7 @@ npm run dev
 
 Abre la URL local que imprime Vite. Usa `npm run start` para servir la compilación verificada con el origen del paquete. El comando imprime la dirección local.
 
-Los proyectos se guardan en IndexedDB, vinculados al perfil y al origen exacto del navegador. La distribución y el servidor de producción usan `http://127.0.0.1:4178`. La prueba histórica de instalador Windows usa 5184; la candidata 1.4.1 aún no se ha compilado ni probado con ese instalador en Windows. El servidor de desarrollo utiliza el puerto 5173. Exporta una copia al cambiar de perfil, origen o equipo.
+Los proyectos se guardan en IndexedDB, vinculados al perfil y al origen exacto del navegador. La distribución y el servidor de producción usan `http://127.0.0.1:4178`. La prueba histórica de instalador Windows usa 5184; no hay un instalador público firmado para 1.4.1. El servidor de desarrollo utiliza el puerto 5173. Exporta una copia al cambiar de perfil, origen o equipo.
 
 La familia 1.4 usa una biblioteca separada de 1.3.1, incluso en el mismo origen. Las versiones compatibles de desarrollo, candidata y estable 1.4 comparten biblioteca en un mismo perfil y origen. Para pasar de 1.3.1, exporta la biblioteca completa, conserva el archivo original e importa una copia en 1.4 con **Combinar**. Para volver, abre la biblioteca anterior con 1.3.1 o restaura en 1.3.1 el archivo original. Una copia de esquema 3 no reconstruye una biblioteca 1.3.1 que se haya sobrescrito previamente y carezca de copia compatible.
 
