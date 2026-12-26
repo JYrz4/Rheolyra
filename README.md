@@ -2,7 +2,7 @@
 
 [Español](README.es.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Rheolyra is an open-source educational project built by a student, for students. Created by Jon Yarza, it is an offline browser laboratory for students and educators learning to draw and analyse linear DC and steady-state sinusoidal AC circuits. The DC laboratory includes academic methods, guided work, exercises and exams. The AC laboratory includes reactive components, RMS phasors, differential probes, and linear or logarithmic frequency sweeps with Bode plots.
+Rheolyra is an open-source educational project built by a student, for students. It is an offline browser laboratory for students and educators learning to draw and analyse linear DC and steady-state sinusoidal AC circuits. The DC laboratory includes academic methods, guided work, exercises and exams. The AC laboratory includes reactive components, RMS phasors, differential probes, and linear or logarithmic frequency sweeps with Bode plots.
 
 **Rheolyra 1.4.1** · [Release notes](docs/RELEASE-1.4.1.md#english) · [Change log](CHANGELOG.md) · [AC guide](docs/AC-EXPERIMENTAL.md).
 
