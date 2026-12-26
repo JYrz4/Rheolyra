@@ -20,7 +20,9 @@ for name in ["LICENSE", "THIRD-PARTY-NOTICES.md"]:
     shutil.copyfile(checkout / name, stage / (name + ".txt" if name == "LICENSE" else name))
 shutil.copyfile(Path(__file__).with_name("LEER-PRIMERO.txt"), stage / "LEER-PRIMERO.txt")
 build = json.loads((stage / "app/ohmnia-health.json").read_text())
-assert build["version"] == "1.4.0" and re.fullmatch(r"[a-f0-9]{64}", build["buildId"])
+version = json.loads((checkout / "package.json").read_text())["version"]
+assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+assert build["version"] == version and re.fullmatch(r"[a-f0-9]{64}", build["buildId"])
 manifest = json.loads((stage / "app/ohmnia-build.json").read_text())
 digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
 for name, sha in manifest.items():
@@ -28,7 +30,7 @@ for name, sha in manifest.items():
 pins = {x: digest(stage / x) for x in ["runtime/node.exe", "server/ohmnia-portable.mjs", "server/static-server.mjs",
                                        "app/ohmnia-build.json", "app/ohmnia-health.json"]}
 (go_file := gen / "pins_windows.go").write_text(
-    "package main\nconst buildID = " + json.dumps(build["buildId"]) + "\nvar checks = map[string]string{\n" +
+    "package main\nconst appVersion = " + json.dumps(version) + "\nconst buildID = " + json.dumps(build["buildId"]) + "\nvar checks = map[string]string{\n" +
     "".join(f' {json.dumps(path)}: "{hash_value}",\n' for path, hash_value in pins.items()) + "}\n"
 )
 shutil.copyfile(Path(__file__).with_name("launcher_windows.go"), gen / "launcher_windows.go")

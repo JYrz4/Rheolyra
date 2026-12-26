@@ -68,7 +68,7 @@ export function renderExerciseExamPanel(
         <div class="why-box" style="border-left-color:var(--accent-mint);background:rgba(52,211,153,0.1)">
           <strong>Resultado inverso (${esc(inv.unknownDesignator ?? '')}):</strong>
           ${esc(formatQuantity(inv.solvedValue!, inv.unitKind!).full)}
-          ${inv.stepsLatex.map((tex) => `<div class="katex-block">${katex.renderToString(tex, { displayMode: true, throwOnError: false })}</div>`).join('')}
+          ${inv.stepsLatex.map((tex) => `<div class="katex-block" tabindex="0" role="group" aria-label="Expresión matemática desplazable">${katex.renderToString(tex, { displayMode: true, throwOnError: false })}</div>`).join('')}
           <button class="btn btn-mint" data-action="apply-inverse">Aplicar valor al circuito</button>
         </div>
       `

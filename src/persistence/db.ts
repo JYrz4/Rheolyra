@@ -13,7 +13,7 @@ export function classifyStorageError(err: unknown, fallback = 'Error al acceder 
   const msg = domErr?.message ?? '';
   if (domErr?.name === 'QuotaExceededError' || /quota/i.test(msg)) {
     return new StorageQuotaError(
-      'Cuota de almacenamiento del navegador excedida. Exporta una copia de seguridad y libera proyectos o instantáneas antiguas.',
+      'Cuota de almacenamiento del navegador excedida. Exporta una copia de seguridad y vacía la papelera de proyectos que no necesites.',
     );
   }
   if (err instanceof Error) return err;

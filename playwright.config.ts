@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 const e2ePort = Number(process.env.OHMNIA_E2E_PORT || 4178);
 const e2eUrl = `http://127.0.0.1:${e2ePort}`;
+const chromiumExecutable = process.env.RHEOLYRA_CHROMIUM;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -12,7 +13,7 @@ export default defineConfig({
   retries: 0,
   use: {
     baseURL: e2eUrl,
-    channel: 'chromium',
+    ...(chromiumExecutable ? { launchOptions: { executablePath: chromiumExecutable, chromiumSandbox: true, args: ['--disable-dev-shm-usage'] } } : { channel: 'chromium' as const }),
     headless: true,
     screenshot: 'only-on-failure',
     trace: 'off',

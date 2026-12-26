@@ -24,9 +24,14 @@ test('builds and reconnects an AC circuit in the editor, then saves and exports 
   await page.locator('#ac-frequency').press('Tab');
 
   await page.click('[data-tool="wire"]');
+  // The terminal buttons are siblings of component buttons, not nested.
+  // Wire the actual component IDs rather than relying on inaccessible markup.
+  const sourceId = await page.locator('.comp-ac_voltage_source').getAttribute('data-component-id');
+  const capacitorId = await page.locator('.comp-capacitor').getAttribute('data-component-id');
+  expect(sourceId).toBeTruthy(); expect(capacitorId).toBeTruthy();
   for (const terminal of ['a', 'b']) {
-    await page.locator('.comp-ac_voltage_source [data-terminal-id="' + terminal + '"]').click();
-    await page.locator('.comp-capacitor [data-terminal-id="' + terminal + '"]').click();
+    await page.locator('[data-component-parent="' + sourceId + '"][data-terminal-id="' + terminal + '"]').click();
+    await page.locator('[data-component-parent="' + capacitorId + '"][data-terminal-id="' + terminal + '"]').click();
   }
   await expect(page.locator('[data-wire-id]')).toHaveCount(2);
   await page.click('[data-rtab="table"]');

@@ -156,13 +156,13 @@ export function renderLibraryPanel(
     </div>
 
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-      <button class="mode-btn ${state.tab === 'saved' ? 'is-active' : ''}" data-lib-tab="saved">Mis proyectos (${projects.length})</button>
-      <button class="mode-btn ${state.tab === 'examples' ? 'is-active' : ''}" data-lib-tab="examples">Ejemplos opcionales (${curated.length})</button>
-      <button class="mode-btn ${state.tab === 'trash' ? 'is-active' : ''}" data-lib-tab="trash">Papelera (${trash.length})</button>
-      <button class="mode-btn ${state.tab === 'drafts' ? 'is-active' : ''}" data-lib-tab="drafts">Borradores (${drafts.length})</button>
-      <button class="mode-btn ${state.tab === 'snapshots' ? 'is-active' : ''}" data-lib-tab="snapshots">Instantáneas (${snapshots.length})</button>
-      <input class="input-ctrl" style="max-width:240px;margin-left:auto" placeholder="Buscar por nombre o etiqueta..." value="${esc(state.searchQuery)}" data-action="lib-search"/>
-      <select class="input-ctrl" style="width:140px" data-action="lib-diff">
+      <button class="mode-btn ${state.tab === 'saved' ? 'is-active' : ''}" data-lib-tab="saved" aria-pressed="${state.tab === 'saved'}">Mis proyectos (${projects.length})</button>
+      <button class="mode-btn ${state.tab === 'examples' ? 'is-active' : ''}" data-lib-tab="examples" aria-pressed="${state.tab === 'examples'}">Ejemplos opcionales (${curated.length})</button>
+      <button class="mode-btn ${state.tab === 'trash' ? 'is-active' : ''}" data-lib-tab="trash" aria-pressed="${state.tab === 'trash'}">Papelera (${trash.length})</button>
+      <button class="mode-btn ${state.tab === 'drafts' ? 'is-active' : ''}" data-lib-tab="drafts" aria-pressed="${state.tab === 'drafts'}">Borradores (${drafts.length})</button>
+      <button class="mode-btn ${state.tab === 'snapshots' ? 'is-active' : ''}" data-lib-tab="snapshots" aria-pressed="${state.tab === 'snapshots'}">Instantáneas (${snapshots.length})</button>
+      <input class="input-ctrl" style="max-width:240px;margin-left:auto" aria-label="Buscar por nombre o etiqueta" placeholder="Buscar por nombre o etiqueta..." value="${esc(state.searchQuery)}" data-action="lib-search"/>
+      <select class="input-ctrl" style="width:140px" aria-label="Filtrar por dificultad" data-action="lib-diff">
         <option value="all" ${state.difficultyFilter === 'all' ? 'selected' : ''}>Todas las dificultades</option>
         <option value="basico" ${state.difficultyFilter === 'basico' ? 'selected' : ''}>Básico</option>
         <option value="intermedio" ${state.difficultyFilter === 'intermedio' ? 'selected' : ''}>Intermedio</option>
@@ -236,7 +236,17 @@ export function renderLibraryPanel(
     });
   });
   container.querySelectorAll('[data-perm-delete]').forEach((btn) => {
+    // Irreversible: the first press only arms the button, and leaving it disarms it.
+    btn.addEventListener('blur', () => {
+      btn.removeAttribute('data-armed');
+      btn.textContent = 'Eliminar definitivamente';
+    });
     btn.addEventListener('click', () => {
+      if (!btn.hasAttribute('data-armed')) {
+        btn.setAttribute('data-armed', '');
+        btn.textContent = 'Pulsa otra vez: no se puede deshacer';
+        return;
+      }
       const id = btn.getAttribute('data-perm-delete');
       if (id) callbacks.onDeleteTrashPermanent(id);
     });

@@ -433,6 +433,8 @@ export function generateResolution(
   if (conversions.size) resBullets.push('Conversión de unidades (desde SI): ' + [...conversions].join('; ') + '.');
   if (mna.totalResistance !== null && Number.isFinite(mna.totalResistance)) {
     resBullets.push(`Rt ≈ ${fmt(mna.totalResistance, 'resistance').full}`);
+  } else if (mna.totalResistance === Infinity) {
+    resBullets.push('Rt = ∞: la fuente está en circuito abierto y no entrega corriente.');
   }
   if (mna.totalCurrent !== null) {
     resBullets.push(`It ≈ ${fmt(mna.totalCurrent, 'current').full}`);
@@ -467,7 +469,7 @@ export function generateResolution(
   const checkBullets = [
     `Ley de corrientes de Kirchhoff (KCL): ${cons.kclPassed ? 'SUPERADA' : 'FALLIDA'} (error máx = ${cons.kclMaxError.toExponential(2)} A).`,
     `Ley de tensiones de Kirchhoff (KVL): ${cons.kvlPassed ? 'SUPERADA' : 'FALLIDA'} (error máx = ${cons.kvlMaxError.toExponential(2)} V).`,
-    `Conservación de potencia: P_entregada ≈ ${formatDidacticQuantity(cons.powerDelivered, 'power').full}, P_absorbida ≈ ${formatDidacticQuantity(cons.powerAbsorbed, 'power').full} ⇒ ${cons.powerPassed ? 'SUPERADA' : 'FALLIDA'} (diferencia = ${cons.powerError.toExponential(2)} W; tol abs = ${cons.absTolerance}, tol rel = ${cons.relTolerance}).`,
+    `Conservación de potencia: P_entregada ≈ ${formatDidacticQuantity(cons.powerDelivered, 'power').full}, P_absorbida ≈ ${formatDidacticQuantity(cons.powerAbsorbed, 'power').full} ⇒ ${cons.powerPassed ? 'SUPERADA' : 'FALLIDA'} (diferencia = ${cons.powerError.toExponential(2)} W; tol rel = ${cons.relTolerance}).`,
   ];
 
   const trace = chosenMethod === 'nodal' ? nodalTrace().matrixTrace : chosenMethod === 'mna' ? mna.matrixTrace

@@ -1,3 +1,5 @@
+import { solveSmallExactDc } from './exactDc.ts';
+import { currentFreeBranches, type CurrentFreeEdge } from './currentFree.ts';
 import { solveLinearSystem, type LinearOperationTrace } from './linearAlgebra.ts';
 import type {
   CircuitComponent,
@@ -46,7 +48,6 @@ export interface ConservationCheck {
   powerDelivered: number;
   powerAbsorbed: number;
   powerError: number;
-  absTolerance: number;
   relTolerance: number;
 }
 
@@ -76,7 +77,8 @@ export interface MnaSolution {
   errorSummary?: string;
 }
 
-const ABS_TOL = 1e-9;
+/** Above this resistance ratio a resistor current becomes an unknown; ordinary circuits keep their matrix. */
+const EXPLICIT_CURRENT_RATIO = 1e6;
 const REL_TOL = 1e-7;
 
 /**
@@ -155,6 +157,7 @@ function detectTopologicalConflicts(netlist: ElectricalNetlist): CircuitDiagnost
     adj.get(nodeB)!.push({ to: nodeA, dv: vb.voltage, br: vb.br });
   }
 
+  const reported = new Set<string>();
   const potential = new Map<number, number>();
   const parentEdge = new Map<number, string>();
   for (const startNode of adj.keys()) {
@@ -172,7 +175,8 @@ function detectTopologicalConflicts(netlist: ElectricalNetlist): CircuitDiagnost
           queue.push(edge.to);
         } else {
           // Cycle detected! Ignore traversing back along same edge
-          if (parentEdge.get(u) === edge.br.component.id) continue;
+          if (parentEdge.get(u) === edge.br.component.id || reported.has(edge.br.component.id)) continue;
+          reported.add(edge.br.component.id); // The closing branch is reached again from its other end.
           const existingPv = potential.get(edge.to)!;
           const mismatch = Math.abs(existingPv - expectedPv);
           if (mismatch > 16 * Number.EPSILON * Math.max(Math.abs(pu), Math.abs(existingPv), Math.abs(edge.dv))) {
@@ -411,7 +415,8 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
 
   // Branches that introduce an auxiliary branch-current unknown in MNA:
   // voltage_source, closed switch, ammeter
-  const auxBranches: Array<{ br: NetlistBranch; fixedVoltage: number }> = [];
+  // and any resistor so small next to the largest one that its drop is lost between two rounded potentials.
+  const auxBranches: Array<{ br: NetlistBranch; fixedVoltage: number; seriesResistance?: number }> = [];
   for (const br of netlist.branches) {
     if (br.component.type === 'voltage_source') {
       auxBranches.push({ br, fixedVoltage: br.component.value });
@@ -419,8 +424,12 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
       auxBranches.push({ br, fixedVoltage: 0 });
     } else if (br.component.type === 'ammeter') {
       auxBranches.push({ br, fixedVoltage: 0 });
+    } else if (br.component.type === 'resistor' && br.nodeA !== br.nodeB && br.nodeA !== 0 && br.nodeB !== 0 &&
+      maxR / br.component.value > EXPLICIT_CURRENT_RATIO) {
+      auxBranches.push({ br, fixedVoltage: 0, seriesResistance: br.component.value });
     }
   }
+  const explicitResistors = new Set(auxBranches.filter((ab) => ab.seriesResistance !== undefined).map((ab) => ab.br.component.id));
 
   const M = auxBranches.length;
   const dim = N + M;
@@ -435,7 +444,7 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
 
   // Stamp resistors (conductance G = 1 / R)
   for (const br of netlist.branches) {
-    if (br.component.type !== 'resistor') continue;
+    if (br.component.type !== 'resistor' || explicitResistors.has(br.component.id)) continue;
     const g = 1 / br.component.value;
     const ia = nodeIndex.get(br.nodeA);
     const ib = nodeIndex.get(br.nodeB);
@@ -461,7 +470,7 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
   // Stamp voltage-enforcing branches (voltage sources, closed switches, ammeters)
   // Unknown i_k flows nodeA -> nodeB internally:
   // KCL at nodeA: +i_k; KCL at nodeB: -i_k
-  // Constraint row: V(nodeA) - V(nodeB) = fixedVoltage
+  // Constraint row: V(nodeA) - V(nodeB) - R·i_k = fixedVoltage (R = 0 for ideal branches)
   auxBranches.forEach((ab, k) => {
     const rowCol = N + k;
     const ia = nodeIndex.get(ab.br.nodeA);
@@ -474,6 +483,7 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
       A[ib * dim + rowCol] = A[ib * dim + rowCol]! - 1;
       A[rowCol * dim + ib] = A[rowCol * dim + ib]! - 1;
     }
+    if (ab.seriesResistance !== undefined) A[rowCol * dim + rowCol] = -ab.seriesResistance;
     b[rowCol] = ab.fixedVoltage;
   });
 
@@ -524,15 +534,29 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
     conservation: null, diagnostics: [...diagnostics, { code: 'OUT_OF_RANGE', severity: 'error', message }],
     errorSummary: message, invalidBranchMagnitudes,
   });
-  const sol = linear.solution;
-  const nodeVoltages = new Map<number, number>([[0, 0]]);
-  nonGroundNodes.forEach((n, idx) => {
-    nodeVoltages.set(n.id, sol[idx]!);
-  });
+  // Extreme dynamic range can leave very small local currents inaccurate even
+  // with a good global backward error. For bounded small DC circuits derive
+  // differences and currents independently from exact physical equations.
+  const exact = maxR / minR > 1e8 ? solveSmallExactDc(netlist) : undefined;
+  const sol = exact ? Float64Array.from([
+    ...nonGroundNodes.map(n => exact.voltages.get(n.id)!),
+    ...auxBranches.map(ab => exact.branches.get(ab.br.component.id)!.current),
+  ]) : linear.solution;
+  const nodeVoltages = exact?.voltages ?? new Map<number, number>([[0, 0]]);
+  if (!exact) nonGroundNodes.forEach((n, idx) => { nodeVoltages.set(n.id, sol[idx]!); });
+  if (exact) diagnostics.push({ code: 'ILL_CONDITIONED', severity: 'info',
+    message: 'Red DC pequeña de escala extrema: diferencias y corrientes contrastadas con aritmética racional sobre las ecuaciones físicas; resultados finales redondeados a float64.' });
 
   // Build branch results
   const auxIndexByCompId = new Map<string, number>();
   auxBranches.forEach((ab, k) => auxIndexByCompId.set(ab.br.component.id, k));
+
+  const currentFree = currentFreeBranches(netlist.branches.flatMap(({ component: c, nodeA, nodeB }): CurrentFreeEdge[] => {
+    if (c.type === 'voltmeter' || (c.type === 'switch' && c.closed === false)) return [];
+    if (c.type === 'current_source' && c.value === 0) return [];
+    const kind = c.type === 'resistor' ? 'passive' : c.value !== 0 && (c.type === 'voltage_source' || c.type === 'current_source') ? 'source' : 'short';
+    return [{ id: c.id, nodeA, nodeB, kind }];
+  }));
 
   const branchResults: BranchResult[] = [];
   let totalPowerDelivered = 0;
@@ -542,7 +566,8 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
     const comp = br.component;
     const va = nodeVoltages.get(br.nodeA) ?? 0;
     const vb = nodeVoltages.get(br.nodeB) ?? 0;
-    const v = va - vb;
+    const zeroCurrent = currentFree.has(comp.id);
+    let v = va - vb;
 
     let i = 0;
     let res: number | null = null;
@@ -550,10 +575,17 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
 
     if (comp.type === 'resistor') {
       res = comp.value;
-      i = v / comp.value;
+      if (zeroCurrent) {
+        v = 0;
+      } else if (explicitResistors.has(comp.id)) {
+        i = sol[N + auxIndexByCompId.get(comp.id)!]!;
+        v = i * comp.value;
+      } else {
+        i = v / comp.value;
+      }
     } else if (comp.type === 'voltage_source') {
       const k = auxIndexByCompId.get(comp.id)!;
-      i = sol[N + k]!;
+      i = zeroCurrent ? 0 : sol[N + k]!;
       status = 'conocido';
     } else if (comp.type === 'current_source') {
       i = comp.value;
@@ -564,18 +596,20 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
         res = Infinity;
       } else {
         const k = auxIndexByCompId.get(comp.id)!;
-        i = sol[N + k]!;
+        i = zeroCurrent ? 0 : sol[N + k]!;
         res = 0;
       }
     } else if (comp.type === 'ammeter') {
       const k = auxIndexByCompId.get(comp.id)!;
-      i = sol[N + k]!;
+      i = zeroCurrent ? 0 : sol[N + k]!;
       res = 0;
     } else if (comp.type === 'voltmeter') {
       i = 0;
       res = Infinity;
     }
 
+    const exactBranch = exact?.branches.get(comp.id);
+    if (exactBranch) { v = exactBranch.voltage; i = exactBranch.current; }
     const p = v * i;
     if (![v, i, p].every(Number.isFinite)) {
       const computed = { voltage: v, current: i, power: p };
@@ -617,6 +651,16 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
 
   // Conservation checks
   // 1. KCL at every node
+  // Tolerances follow the scale of the circuit, never a fixed ampere or volt: a 1 A floor would accept
+  // any error in a nanoampere circuit. The only allowance is the rounding of (Va - Vb) / R.
+  const potentialScale = Math.max(...[...nodeVoltages.values()].map(Math.abs));
+  let currentRounding = 0;
+  for (const r of branchResults) {
+    if (r.type === 'resistor' && !explicitResistors.has(r.componentId) && !currentFree.has(r.componentId)) {
+      currentRounding += 8 * Number.EPSILON *
+        (Math.abs(nodeVoltages.get(r.nodeA) ?? 0) + Math.abs(nodeVoltages.get(r.nodeB) ?? 0)) / r.resistance!;
+    }
+  }
   let kclMaxError = 0;
   const nodeNetCurrent = new Map<number, number>();
   for (const r of branchResults) {
@@ -632,32 +676,30 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
     if (Math.abs(sum) > kclMaxError) kclMaxError = Math.abs(sum);
   }
   if (![...nodeNetCurrent.values()].every(Number.isFinite)) return invalidMagnitude('El balance de corriente está fuera del rango numérico.');
-  const kclPassed = kclMaxError <= ABS_TOL + REL_TOL * Math.max(1, maxBranchCurrent);
+  const kclPassed = kclMaxError <= REL_TOL * maxBranchCurrent + currentRounding;
 
   // 2. KVL branch voltage consistency against node potentials
   let kvlMaxError = 0;
-  let maxBranchVoltage = 0;
   for (const r of branchResults) {
     const va = nodeVoltages.get(r.nodeA) ?? 0;
     const vb = nodeVoltages.get(r.nodeB) ?? 0;
     const err = Math.abs(r.voltage - (va - vb));
     if (err > kvlMaxError) kvlMaxError = err;
-    if (Math.abs(r.voltage) > maxBranchVoltage) maxBranchVoltage = Math.abs(r.voltage);
     if (r.type === 'voltage_source') {
       const comp = netlist.branches.find((br) => br.component.id === r.componentId)!.component;
       const srcErr = Math.abs(r.voltage - comp.value);
       if (srcErr > kvlMaxError) kvlMaxError = srcErr;
     }
   }
-  const kvlPassed = kvlMaxError <= ABS_TOL + REL_TOL * Math.max(1, maxBranchVoltage);
+  const kvlPassed = kvlMaxError <= REL_TOL * potentialScale;
 
   // 3. Power conservation: sum(P_delivered) == sum(P_absorbed)
   if (![totalPowerDelivered, totalPowerAbsorbed, kvlMaxError].every(Number.isFinite)) {
     return invalidMagnitude('El balance de tensión o potencia está fuera del rango numérico.');
   }
   const powerError = Math.abs(totalPowerDelivered - totalPowerAbsorbed);
-  const powerScale = Math.max(totalPowerDelivered, totalPowerAbsorbed, 1e-12);
-  const powerPassed = powerError <= ABS_TOL + REL_TOL * powerScale;
+  const powerScale = Math.max(totalPowerDelivered, totalPowerAbsorbed);
+  const powerPassed = powerError <= REL_TOL * powerScale + 2 * potentialScale * currentRounding;
 
   // Total equivalent resistance & current (well-defined when there is a single active source)
   const activeVSources = branchResults.filter((r) => r.type === 'voltage_source' && Math.abs(r.voltage) > 0);
@@ -704,7 +746,7 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
       solutionVector: Array.from(sol),
       conditionEstimate: linear.conditionEstimate,
       maxResidual: linear.maxResidual,
-      operations: linear.trace,
+      operations: exact ? undefined : linear.trace,
     };
   }
 
@@ -726,7 +768,6 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
       powerDelivered: totalPowerDelivered,
       powerAbsorbed: totalPowerAbsorbed,
       powerError,
-      absTolerance: ABS_TOL,
       relTolerance: REL_TOL,
     },
     diagnostics,

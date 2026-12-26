@@ -10,7 +10,9 @@ Para cada rama, V = V(A) − V(B) e I se referencia de A a B. P = V × I. Una po
 
 Eliminación gaussiana con equilibrio de filas y columnas, pivoteo parcial sobre el sistema equilibrado y umbral relativo de 8 × dimensión × épsilon de doble precisión. El cociente de pivotes es un indicador de condicionamiento. Se comprueba el residuo en el sistema equilibrado. El rango ampliado aumenta como máximo en uno porque sólo se añade la columna b. Se distinguen singularidad, incompatibilidad, mal condicionamiento y fuera de rango. Una relación elevada de resistencias genera una advertencia, y el diagnóstico depende de la resolución efectiva.
 
-MNA comprueba magnitudes, residuos y agregados finitos. Calcula las comprobaciones KCL, KVL y de potencia con tolerancias absolutas y relativas. Dentro de la tolerancia se conservan los valores calculados. Los errores numéricos o de topología se comunican en los diagnósticos y en la tabla.
+MNA comprueba magnitudes, residuos y agregados finitos. Calcula las comprobaciones KCL, KVL y de potencia con una tolerancia relativa a las corrientes, tensiones y potencias del propio circuito. Dentro de la tolerancia se conservan los valores calculados. Los errores numéricos o de topología se comunican en los diagnósticos y en la tabla.
+
+Una resistencia más de 10⁶ veces menor que la mayor del circuito recibe una incógnita de corriente, porque su caída se perdería al restar dos potenciales redondeados. Las ramas por las que no puede circular corriente (puentes del grafo y bloques sin fuentes) se identifican por topología en `currentFree.ts` y valen exactamente cero. Con relaciones de resistencias extremas, una corriente muy inferior a las demás del circuito puede conservar menos cifras; en esos casos se muestra la advertencia de relación elevada.
 
 ## Procedimientos académicos
 

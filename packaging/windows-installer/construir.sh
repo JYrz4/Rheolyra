@@ -9,6 +9,8 @@ out="${2:?Indica un directorio de salida NUEVO}"
 mkdir "$out"
 out="$(realpath "$out")"
 node_checks="$checkout/scripts/node-runtime.json"
+version="$(python -c 'import json,re,sys; v=json.load(open(sys.argv[1]))["version"]; assert re.fullmatch(r"\d+\.\d+\.\d+",v); print(v)' "$checkout/package.json")"
+name="Rheolyra-$version-Prueba-Windows-x64.exe"
 sha_for() { python -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$node_checks" "$1"; }
 (
  cd "$tools"
@@ -27,7 +29,7 @@ export GOCACHE="$workspace/go-cache" GOTOOLCHAIN=local GOTELEMETRY=off GOWORK=of
 "$tools/go/bin/go" build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o "$out/stage/Rheolyra.exe" "$out/gen/"*.go
 export NSISDIR="$tools/nsis/usr/share/nsis"
 cp "$src/setup.nsi" "$out/gen/setup.nsi"
-"$tools/nsis/usr/bin/makensis" -NOCD "-DOUTPUT=$out/Rheolyra-1.4.0-Prueba-Windows-x64.exe" \
+"$tools/nsis/usr/bin/makensis" -NOCD "-DVERSION=$version" "-DOUTPUT=$out/$name" \
  "-DINSTALL_LIST=$out/gen/install.nsh" "-DUNINSTALL_LIST=$out/gen/uninstall.nsh" "$out/gen/setup.nsi"
-file "$out/stage/Rheolyra.exe" "$out/Rheolyra-1.4.0-Prueba-Windows-x64.exe"
-(cd "$out" && sha256sum Rheolyra-1.4.0-Prueba-Windows-x64.exe > SHA256.txt)
+file "$out/stage/Rheolyra.exe" "$out/$name"
+(cd "$out" && sha256sum "$name" > SHA256.txt)

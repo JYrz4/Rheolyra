@@ -2,7 +2,7 @@ import katex from 'katex';
 import type { CircuitDiagram } from '../core/model/types.ts';
 import type { ResolutionReport } from '../core/math/stepGenerator.ts';
 import { compactLongNumbers, MAGNITUDE_KINDS, statementValues, stepDigitsOf, type PresentationFormat } from '../core/presentation.ts';
-import { magnitudeRows } from '../core/magnitudePresentation.ts';
+import { COMPONENT_LABELS, magnitudeRows } from '../core/magnitudePresentation.ts';
 
 function esc(s: string): string {
   return s
@@ -57,7 +57,7 @@ export function buildAcademicReportHtml(
       const c = row.cells[kind];
       return `<td class="num">${esc(c.full)}<small class="magnitude-origin">${esc(c.origin)}</small></td>`;
     }).join('');
-    return `<tr><td><strong>${esc(row.designator)}</strong></td><td>${esc(row.id === null ? 'Red equivalente' : row.type)}</td>${cells}<td>${role}</td></tr>`;
+    return `<tr><td><strong>${esc(row.designator)}</strong></td><td>${esc(row.id === null ? 'Red equivalente' : COMPONENT_LABELS[row.type] ?? row.type)}</td>${cells}<td>${role}</td></tr>`;
   }).join('');
 
   return `

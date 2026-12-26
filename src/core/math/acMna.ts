@@ -1,3 +1,4 @@
+import { currentFreeBranches } from './currentFree.ts';
 import { abs, complex, complexSum, mul, scale, solveAcLinear, sub } from './acLinear.ts';
 
 export interface AcComplex { re: number; im: number }
@@ -334,14 +335,22 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
 
   const nodeCurrents = Array.from({ length: size }, () => [] as AcComplex[]);
   const perturbation = new Array<number>(size).fill(0);
+  const currentFree = currentFreeBranches(branches
+    .filter(b => b.type !== 'current_source' || b.value !== 0)
+    .map(b => ({ id: b.id, nodeA: b.nodeA, nodeB: b.nodeB,
+      kind: isPassive(b) ? 'passive' as const : b.value === 0 ? 'short' as const : 'source' as const })));
+  const potentialScale = Math.max(...[...voltages.values()].map(abs));
+  const currentRounding = new Array<number>(size).fill(0);
+  let powerRounding = 0;
   let voltageResidual = 0;
   let worstVoltageBranch = '';
   const results = stamped.map(({ b, a, z, y, impedance, source, currentIndex }) => {
     const va = voltages.get(b.nodeA)!, vb = voltages.get(b.nodeB)!;
     const drop = sub(va, vb);
-    const current = currentIndex !== undefined ? solved.solution[currentIndex]! :
+    const zeroCurrent = currentFree.has(b.id);
+    const current = zeroCurrent ? complex() : currentIndex !== undefined ? solved.solution[currentIndex]! :
       y ? mul(drop, y) : source!;
-    const voltage = currentIndex !== undefined ? impedance ? mul(impedance, current) : source! : drop;
+    const voltage = zeroCurrent && impedance ? complex() : currentIndex !== undefined ? impedance ? mul(impedance, current) : source! : drop;
     const power = mul(voltage, complex(current.re, -current.im));
     if (![voltage, current, power].every(v => Number.isFinite(abs(v)))) {
       throw new Error('Magnitudes de rama AC fuera del rango numérico.');
@@ -349,6 +358,13 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
     if (a !== z) {
       if (a !== undefined) nodeCurrents[a]!.push(current);
       if (z !== undefined) nodeCurrents[z]!.push(scale(current, -1));
+      if (y && !zeroCurrent && currentIndex === undefined) {
+        // Rounding of (Va - Vb)·Y: below it a nodal sum is noise, not a lack of closure.
+        const rounding = 8 * Number.EPSILON * abs(y) * (abs(va) + abs(vb));
+        if (a !== undefined) currentRounding[a]! += rounding;
+        if (z !== undefined) currentRounding[z]! += rounding;
+        powerRounding += rounding * (abs(va) + abs(vb));
+      }
       if (currentIndex === undefined) {
         if (a !== undefined) perturbation[a]! += abs(current);
         if (z !== undefined) perturbation[z]! += abs(current);
@@ -356,7 +372,7 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
     }
     if (currentIndex !== undefined) {
       perturbation[currentIndex] = abs(voltage);
-      const roundoff = 8 * Number.EPSILON * (abs(va) + abs(vb));
+      const roundoff = 8 * Number.EPSILON * potentialScale;
       const residual = relative(Math.max(0, abs(sub(drop, voltage)) - roundoff), abs(drop) + abs(voltage));
       if (!Number.isFinite(residual)) throw new Error('Precisión AC insuficiente: residuo de tensión no finito en rama ' + b.id + '.');
       if (residual > voltageResidual) {
@@ -367,11 +383,11 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
     return { id: b.id, voltage, current, power };
   });
 
-  const kclByNode = nodeIds.map((_, i) => relative(abs(complexSum(nodeCurrents[i]!)), sumMagnitudes(nodeCurrents[i]!)));
+  const kclByNode = nodeIds.map((_, i) => relative(Math.max(0, abs(complexSum(nodeCurrents[i]!)) - currentRounding[i]!), sumMagnitudes(nodeCurrents[i]!)));
   const relativeKcl = Math.max(0, ...kclByNode);
   const powers = results.map(result => result.power);
   const totalPower = complexSum(powers);
-  const relativePowerImbalance = relative(abs(totalPower), sumMagnitudes(powers));
+  const relativePowerImbalance = relative(Math.max(0, abs(totalPower) - powerRounding), sumMagnitudes(powers));
   const invalid = (residual: number) => !(residual <= 1e-8);
   const failures = [
     invalid(relativeKcl) ? 'KCL en N' + nodeIds[kclByNode.indexOf(relativeKcl)] + ' (' + relativeKcl.toExponential(3) + ')' : '',
@@ -430,6 +446,10 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
     const result = results[i]!;
     const localVoltage = Math.max(voltageScale.get(b.nodeA) ?? 0, voltageScale.get(b.nodeB) ?? 0);
     const localCurrent = Math.max(sumMagnitudes(nodeCurrents[a ?? -1] ?? []), sumMagnitudes(nodeCurrents[z ?? -1] ?? []));
+    if (currentFree.has(b.id)) {
+      powerRelativeUncertainty.set(b.id, 0); // Exact by topology, not a small computed value.
+      continue;
+    }
     const dropSensitivity = currentIndex === undefined
       ? assess(relativeResponse(a, z, result.voltage), localVoltage, () => unresolvedBranchVoltages.add(b.id))
       : Number.EPSILON;

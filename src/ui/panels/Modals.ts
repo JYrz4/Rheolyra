@@ -28,7 +28,7 @@ export function openBackupModal(
         <strong>Copias de seguridad portátiles e IndexedDB</strong>
         <button class="btn" data-close-modal>Cerrar</button>
       </div>
-      <div class="modal-body">
+      <div class="modal-body" tabindex="0" role="region" aria-label="Opciones de copia de seguridad">
         <div class="why-box" style="margin-bottom:12px">
           <strong>Límites de IndexedDB y alcance del cifrado:</strong>
           IndexedDB almacena tus circuitos localmente por navegador y origen (sin nube). Si borras los datos del sitio o cambias de equipo/puerto, esos datos locales no estarán disponibles. El cifrado opcional protege <strong>únicamente</strong> el archivo <code>.json</code> exportado; la base IndexedDB local no está cifrada por Rheolyra.
@@ -40,7 +40,7 @@ export function openBackupModal(
           Exporta JSON portable (proyectos, papelera, instantáneas y borradores) o cífralo opcionalmente con <strong>AES-GCM-256 + PBKDF2-SHA256 (600 000 iteraciones)</strong>. La contraseña nunca se almacena junto al contenido cifrado.
         </p>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px">
-          <input type="password" class="input-ctrl" id="bk-export-pass" placeholder="Contraseña opcional (mín. 10 car., 2 tipos)..." style="max-width:310px"/>
+          <input type="password" class="input-ctrl" id="bk-export-pass" aria-label="Contraseña opcional de la copia" placeholder="Contraseña opcional (mín. 10 car., 2 tipos)..." style="max-width:310px"/>
           <button class="btn btn-primary" id="bk-export-btn">Descargar copia (.json)</button>
           <button class="btn" id="bk-parts-btn">Preparar copia por partes</button>
           <button class="btn" id="bk-quarantine-btn">Exportar cuarentena</button>
@@ -53,14 +53,14 @@ export function openBackupModal(
           Toda copia se valida íntegramente (límites, esquema y checksum SHA-256) antes de modificar IndexedDB. Los proyectos existentes no se sobrescriben silenciosamente.
         </p>
         <div style="display:flex;flex-direction:column;gap:8px">
-          <input type="file" id="bk-import-file" accept=".json,application/json"/>
+          <input type="file" id="bk-import-file" aria-label="Archivo de copia o circuito (.json)" accept=".json,application/json"/>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <input type="password" class="input-ctrl" id="bk-import-pass" placeholder="Contraseña (solo si la copia está cifrada)" style="max-width:250px"/>
-            <select class="input-ctrl" id="bk-import-mode" style="width:auto">
+            <input type="password" class="input-ctrl" id="bk-import-pass" aria-label="Contraseña de la copia cifrada" placeholder="Contraseña (solo si la copia está cifrada)" style="max-width:250px"/>
+            <select class="input-ctrl" id="bk-import-mode" aria-label="Modo de restauración" style="width:auto">
               <option value="merge">Combinar sin sobrescribir</option>
               <option value="replace">Reemplazar biblioteca completa (destructivo)</option>
             </select>
-            <select class="input-ctrl" id="bk-collision-strategy" style="width:auto">
+            <select class="input-ctrl" id="bk-collision-strategy" aria-label="Qué hacer si hay colisión" style="width:auto">
               <option value="keep_both">Si hay colisión: conservar ambos</option>
               <option value="skip">Si hay colisión: omitir importado</option>
               <option value="reject">Si hay colisión: cancelar</option>
@@ -225,7 +225,7 @@ export function openReportModal(root: HTMLElement, reportHtml: string): void {
           <button class="btn" data-close-modal>Cerrar</button>
         </div>
       </div>
-      <div class="modal-body printable-report-root">
+      <div class="modal-body printable-report-root" tabindex="0" role="region" aria-label="Vista previa del informe imprimible">
         ${reportHtml}
       </div>
     </div>

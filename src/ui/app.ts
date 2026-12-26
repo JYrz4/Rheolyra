@@ -264,8 +264,13 @@ export class OhmniaLabApp {
       this.root.querySelector('[data-rtab="steps"]')?.classList.add('is-active');
       analysis?.classList.remove('is-active');
     }
+    this.root.querySelectorAll<HTMLButtonElement>('[data-rtab]').forEach(button => {
+      const active = button.dataset.rtab === this.rightTab;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
     const frequency = this.root.querySelector<HTMLInputElement>('#ac-frequency');
-    if (frequency) frequency.value = String(this.diagram.acFrequencyHz ?? 50);
+    if (frequency) frequency.value = String(this.diagram.acFrequencyHz ?? 50).replace('.', ',');
     const scope = this.root.querySelector<HTMLElement>('#ac-settings');
     if (scope) scope.hidden = !ac;
     this.root.querySelectorAll<HTMLButtonElement>('[data-analysis]').forEach(button => {
@@ -600,8 +605,12 @@ export class OhmniaLabApp {
         }
       });
       host.querySelector('#draft-discard')?.addEventListener('click', async () => {
-        await this.repo.discardDraft(d);
-        this.pendingDraft = (await this.repo.listDrafts())[0] ?? null;
+        try {
+          await this.repo.discardDraft(d);
+          this.pendingDraft = (await this.repo.listDrafts())[0] ?? null;
+        } catch (err) {
+          this.storageError = (err as Error).message;
+        }
         this.renderBanner();
       });
       return;
@@ -633,7 +642,7 @@ export class OhmniaLabApp {
           </div>
 
           <nav class="mode-tabs" aria-label="Modos de trabajo">
-            ${modes.map((m) => `<button class="mode-btn ${this.mode === m.id ? 'is-active' : ''}" data-mode="${m.id}" ${isAc(this.diagram) && (m.id === 'exam' || m.id === 'exercise') ? 'disabled title="Disponible para circuitos DC"' : ''}>${esc(m.label)}</button>`).join('')}
+            ${modes.map((m) => `<button class="mode-btn ${this.mode === m.id ? 'is-active' : ''}" data-mode="${m.id}" aria-pressed="${this.mode === m.id}" ${isAc(this.diagram) && (m.id === 'exam' || m.id === 'exercise') ? 'disabled title="Disponible para circuitos DC"' : ''}>${esc(m.label)}</button>`).join('')}
           </nav>
 
           <div class="topbar-actions">
@@ -790,7 +799,7 @@ export class OhmniaLabApp {
         ? [currentFocus.selectionStart, currentFocus.selectionEnd] as const : null;
       this.canvas?.destroy();
       this.canvas = null;
-      main.innerHTML = `<div class="fullpage-pane" id="library-host"></div>`;
+      main.innerHTML = `<div class="fullpage-pane" id="library-host" role="region" tabindex="0" aria-label="Biblioteca de circuitos"></div>`;
       const host = main.querySelector('#library-host') as HTMLElement;
       renderLibraryPanel(host, this.projects, this.trash, this.snapshots, this.drafts, this.libState, {
         onStateChange: (next) => {
@@ -808,10 +817,15 @@ export class OhmniaLabApp {
           void this.switchDiagramSafely(draft.diagram, draft.baseRevision, 'draft_protected', draft.baseRevisionId, draft, 'lab');
         },
         onOpenSnapshot: async (snapshot) => {
-          const current = await this.repo.getProject(snapshot.projectId);
-          if (await this.switchDiagramSafely(snapshot.diagram, current?.revision ?? 0, 'clean', current?.revisionId, undefined, 'lab')) {
-            this.schedulePersistence();
-            this.cancelAutosaveTimer(); // A preview of history only becomes a revision on explicit Save.
+          try {
+            const current = await this.repo.getProject(snapshot.projectId);
+            if (await this.switchDiagramSafely(snapshot.diagram, current?.revision ?? 0, 'clean', current?.revisionId, undefined, 'lab')) {
+              this.schedulePersistence();
+              this.cancelAutosaveTimer(); // A preview of history only becomes a revision on explicit Save.
+            }
+          } catch (err) {
+            this.storageError = (err as Error).message;
+            this.renderBanner();
           }
         },
         onTrashProject: async (id) => {
@@ -826,14 +840,24 @@ export class OhmniaLabApp {
           }
         },
         onRestoreTrash: async (id) => {
-          await this.repo.restoreFromTrash(id);
-          await this.refreshLibraryData();
-          this.renderMainArea();
+          try {
+            await this.repo.restoreFromTrash(id);
+            await this.refreshLibraryData();
+            this.renderMainArea();
+          } catch (err) {
+            this.storageError = (err as Error).message;
+            this.renderBanner();
+          }
         },
         onDeleteTrashPermanent: async (id) => {
-          await this.repo.deleteFromTrashPermanently(id);
-          await this.refreshLibraryData();
-          this.renderMainArea();
+          try {
+            await this.repo.deleteFromTrashPermanently(id);
+            await this.refreshLibraryData();
+            this.renderMainArea();
+          } catch (err) {
+            this.storageError = (err as Error).message;
+            this.renderBanner();
+          }
         },
         onOpenBackupModal: () => {
           (this.root.querySelector('#btn-backup') as HTMLButtonElement | null)?.click();
@@ -850,7 +874,7 @@ export class OhmniaLabApp {
     if (this.mode === 'tools') {
       this.canvas?.destroy();
       this.canvas = null;
-      main.innerHTML = `<div class="fullpage-pane" id="tools-host"></div>`;
+      main.innerHTML = `<div class="fullpage-pane" id="tools-host" role="region" tabindex="0" aria-label="Herramientas de electrónica"></div>`;
       renderToolsPanel(main.querySelector('#tools-host') as HTMLElement);
       return;
     }
@@ -874,7 +898,7 @@ export class OhmniaLabApp {
     ];
 
     main.innerHTML = `
-      <aside class="left-palette" aria-label="Paleta de componentes">
+      <aside class="left-palette" tabindex="0" aria-label="Paleta de componentes">
         <div class="palette-title">Herramientas y Componentes</div>
         <label for="analysis-domain">Dominio del circuito</label>
         <select class="input-ctrl" id="analysis-domain">
@@ -935,22 +959,22 @@ export class OhmniaLabApp {
         <div class="hud-strip" id="hud-strip"></div>
       </section>
 
-      <div class="resizer-v" id="pane-resizer" role="separator" aria-orientation="vertical"></div>
+      <div class="resizer-v" id="pane-resizer" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Ancho del panel de resultados" aria-controls="right-pane"></div>
 
       <section class="right-pane" id="right-pane">
         <div class="inspector-bar" id="inspector-bar"></div>
-        <div class="subtabs-bar">
-          <button class="mode-btn ${this.rightTab === 'steps' ? 'is-active' : ''}" data-rtab="steps">Paso a paso</button>
-          <button class="mode-btn ${this.rightTab === 'table' ? 'is-active' : ''}" data-rtab="table">Tabla de magnitudes</button>
+        <div class="subtabs-bar" role="group" aria-label="Vistas de resultados">
+          <button class="mode-btn ${this.rightTab === 'steps' ? 'is-active' : ''}" data-rtab="steps" aria-pressed="${this.rightTab === 'steps'}">Paso a paso</button>
+          <button class="mode-btn ${this.rightTab === 'table' ? 'is-active' : ''}" data-rtab="table" aria-pressed="${this.rightTab === 'table'}">Tabla de magnitudes</button>
           ${
             this.mode === 'exercise' || this.mode === 'exam'
-              ? `<button class="mode-btn ${this.rightTab === 'mode_panel' ? 'is-active' : ''}" data-rtab="mode_panel">${this.mode === 'exam' ? 'Modo Examen' : 'Inverso / Ejercicio'}</button>`
+              ? `<button class="mode-btn ${this.rightTab === 'mode_panel' ? 'is-active' : ''}" data-rtab="mode_panel" aria-pressed="${this.rightTab === 'mode_panel'}">${this.mode === 'exam' ? 'Modo Examen' : 'Inverso / Ejercicio'}</button>`
               : ''
           }
-          <button class="mode-btn ${this.rightTab === 'diagnostics' ? 'is-active' : ''}" data-rtab="diagnostics">Diagnósticos</button>
-          <button class="mode-btn ${this.rightTab === 'frequency' ? 'is-active' : ''}" data-rtab="frequency" hidden>Fasores y Bode</button>
+          <button class="mode-btn ${this.rightTab === 'diagnostics' ? 'is-active' : ''}" data-rtab="diagnostics" aria-pressed="${this.rightTab === 'diagnostics'}">Diagnósticos</button>
+          <button class="mode-btn ${this.rightTab === 'frequency' ? 'is-active' : ''}" data-rtab="frequency" aria-pressed="${this.rightTab === 'frequency'}" hidden>Fasores y Bode</button>
         </div>
-        <div class="subpanel-body" id="right-subpanel"></div>
+        <div class="subpanel-body" id="right-subpanel" role="region" tabindex="0" aria-label="Resultados del circuito"></div>
       </section>
     `;
 
@@ -1017,7 +1041,7 @@ export class OhmniaLabApp {
       const value = parseNumericToken(field.value);
       const error = main.querySelector('#ac-settings-error')!;
       if (value === null || value <= 0 || !Number.isFinite(2 * Math.PI * value)) {
-        field.value = String(this.diagram.acFrequencyHz ?? 50);
+        field.value = String(this.diagram.acFrequencyHz ?? 50).replace('.', ',');
         error.textContent = 'Introduce una frecuencia positiva en Hz.';
         return;
       }
@@ -1088,28 +1112,38 @@ export class OhmniaLabApp {
     main.querySelectorAll('[data-rtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.rightTab = btn.getAttribute('data-rtab') as RightTab;
-        main.querySelectorAll('[data-rtab]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        main.querySelectorAll('[data-rtab]').forEach((b) => {
+          b.classList.toggle('is-active', b === btn);
+          b.setAttribute('aria-pressed', String(b === btn));
+        });
         this.renderRightSubpanel();
       });
     });
 
     const resizer = main.querySelector('#pane-resizer') as HTMLElement;
     const rightPane = main.querySelector('#right-pane') as HTMLElement;
-    let resizing = false;
-    resizer.addEventListener('pointerdown', () => {
-      resizing = true;
+    const resizeTo = (width: number) => {
+      const maximum = window.innerWidth * 0.65;
+      const next = Math.round(Math.max(300, Math.min(maximum, width)));
+      rightPane.style.width = `${next}px`;
+      resizer.setAttribute('aria-valuemin', '300');
+      resizer.setAttribute('aria-valuemax', String(Math.round(maximum)));
+      resizer.setAttribute('aria-valuenow', String(next));
+    };
+    resizer.setAttribute('aria-valuenow', String(Math.round(rightPane.getBoundingClientRect().width)));
+    // Capture keeps the drag on the separator itself, so nothing outlives this render.
+    resizer.addEventListener('pointerdown', (ev) => {
+      resizer.setPointerCapture(ev.pointerId);
       resizer.classList.add('is-dragging');
     });
-    window.addEventListener('pointermove', (ev) => {
-      if (!resizing) return;
-      const w = Math.max(300, Math.min(window.innerWidth * 0.65, window.innerWidth - ev.clientX));
-      rightPane.style.width = `${w}px`;
+    resizer.addEventListener('pointermove', (ev) => {
+      if (resizer.hasPointerCapture(ev.pointerId)) resizeTo(window.innerWidth - ev.clientX);
     });
-    window.addEventListener('pointerup', () => {
-      if (resizing) {
-        resizing = false;
-        resizer.classList.remove('is-dragging');
-      }
+    resizer.addEventListener('lostpointercapture', () => resizer.classList.remove('is-dragging'));
+    resizer.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+      ev.preventDefault();
+      resizeTo(rightPane.getBoundingClientRect().width + (ev.key === 'ArrowLeft' ? 24 : -24));
     });
 
     this.renderHud();
@@ -1148,7 +1182,7 @@ export class OhmniaLabApp {
     const rtStr =
       mna.totalResistance !== null && Number.isFinite(mna.totalResistance)
         ? formatPresentedQuantity(mna.totalResistance, 'resistance', this.presentation).full
-        : '—';
+        : mna.totalResistance === Infinity ? '∞ (abierto)' : '—';
     const itStr =
       mna.totalCurrent !== null
         ? formatPresentedQuantity(mna.totalCurrent, 'current', this.presentation).full
@@ -1226,7 +1260,7 @@ export class OhmniaLabApp {
               : `<div class="field-group"><label>Tipo</label><div style="font-size:12px;padding:4px 0">${esc(comp.type)}</div></div>`
         }
         <div class="field-group">
-          ${sinusoidal ? '<label for="insp-phase">Fase (°)</label><input class="input-ctrl" id="insp-phase" inputmode="decimal" value="' + (comp.phaseDeg ?? 0) + '">' : ''}
+          ${sinusoidal ? '<label for="insp-phase">Fase (°)</label><input class="input-ctrl" id="insp-phase" inputmode="decimal" value="' + String(comp.phaseDeg ?? 0).replace('.', ',') + '">' : ''}
           <label>Acciones</label>
           <div style="display:flex;gap:4px">
             <button class="btn" id="insp-rot">Rotar</button>
@@ -1279,7 +1313,7 @@ export class OhmniaLabApp {
     bar.querySelector('#insp-phase')?.addEventListener('change', (ev) => {
       const value = parseNumericToken((ev.target as HTMLInputElement).value);
       if (value === null) {
-        (ev.target as HTMLInputElement).value = String(comp.phaseDeg ?? 0);
+        (ev.target as HTMLInputElement).value = String(comp.phaseDeg ?? 0).replace('.', ',');
         bar.querySelector('#insp-err')!.textContent = 'Introduce una fase finita en grados.';
         return;
       }

@@ -90,7 +90,7 @@ export function renderTablePanel(container: HTMLElement, solution: MnaSolution, 
       <p style="font-size:11.5px;color:var(--text-muted)">Auto elige un prefijo para cada valor. Decimales fija las posiciones tras la coma; cifras significativas conserva los dígitos útiles. Ingeniería usa exponentes múltiplos de 3. Si un valor no nulo se redondearía a cero o su representación decimal fuera demasiado larga, se muestra en científica. En límites numéricos puede usarse SI para evitar desbordamiento. Estas opciones no cambian el circuito ni sus cálculos. Los datos del enunciado y las operaciones de los pasos e informe usan SI sin redondeo de presentación; ≈ indica resultados aproximados.</p>
     </details>
     </div>
-    <div class="mag-table-wrap">${tableHtml}</div>
+    <div class="mag-table-wrap" tabindex="0" role="region" aria-label="Tabla desplazable de magnitudes">${tableHtml}</div>
     <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px">Haz clic en cualquier fila para resaltar y centrar el componente en el esquema. Convención pasiva: P &lt; 0 indica que la fuente entrega energía. — = sin valor numérico aplicable o verificable.</p>`;
   // Handlers read the latest render state: the controls outlive the render that created them.
   const current = () => tableState.get(container)!;

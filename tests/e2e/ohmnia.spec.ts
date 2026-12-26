@@ -224,7 +224,9 @@ test.describe('Rheolyra E2E, Visual Verification & GPU-disabled Benchmark', () =
     fs.writeFileSync(tmpBackupPath, backupJson, 'utf8');
 
     const browser = await chromium.launch({
-      channel: 'chromium',
+      ...(process.env.RHEOLYRA_CHROMIUM
+        ? { executablePath: process.env.RHEOLYRA_CHROMIUM, chromiumSandbox: true }
+        : { channel: 'chromium' }),
       headless: true,
       args: ['--disable-gpu', '--disable-software-rasterizer', '--enable-precise-memory-info'],
     });

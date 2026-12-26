@@ -1,7 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
-Name "Rheolyra 1.4.0 (prueba)"
+Name "Rheolyra ${VERSION} (prueba)"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Rheolyra-Aula-Prueba"
 RequestExecutionLevel user
@@ -34,9 +34,9 @@ Section "Rheolyra (prueba)"
   SetOutPath "$INSTDIR"
   CreateShortcut "$SMPROGRAMS\Rheolyra (prueba).lnk" "$INSTDIR\Rheolyra.exe"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Rheolyra-Aula-Prueba" "DisplayName" "Rheolyra 1.4.0 (prueba)"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Rheolyra-Aula-Prueba" "DisplayName" "Rheolyra ${VERSION} (prueba)"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Rheolyra-Aula-Prueba" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Rheolyra-Aula-Prueba" "DisplayVersion" "1.4.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Rheolyra-Aula-Prueba" "DisplayVersion" "${VERSION}"
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Rheolyra-Aula-Prueba" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Rheolyra-Aula-Prueba" "NoRepair" 1
 SectionEnd

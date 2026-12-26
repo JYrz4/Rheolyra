@@ -54,7 +54,12 @@ export class OhmniaRepository {
 
   async init(): Promise<void> {
     if (!this.db) {
-      this.db = await openOhmniaDatabase(this.dbOptions);
+      const db = await openOhmniaDatabase(this.dbOptions);
+      // A connection closed by the browser or by an upgrade in another tab must be reopened, not reused.
+      const forget = () => { if (this.db === db) this.db = null; };
+      db.addEventListener('close', forget);
+      db.addEventListener('versionchange', forget);
+      this.db = db;
     }
   }
 
