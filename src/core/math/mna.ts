@@ -81,6 +81,17 @@ export interface MnaSolution {
 const EXPLICIT_CURRENT_RATIO = 1e6;
 const REL_TOL = 1e-7;
 
+// Neumaier summation keeps small injections between opposing large currents.
+function currentSum(terms: number[]): number {
+  let sum = 0, correction = 0;
+  for (const term of terms) {
+    const next = sum + term;
+    correction += Math.abs(sum) >= Math.abs(term) ? (sum - next) + term : (term - next) + sum;
+    sum = next;
+  }
+  return sum + correction;
+}
+
 /**
  * Checks whether passive/active values are valid before assembling MNA.
  */
@@ -458,14 +469,16 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
 
   // Stamp independent current sources: I flows nodeA -> nodeB internally,
   // so it LEAVES nodeA (+I on LHS of KCL => -I on RHS) and ENTERS nodeB (-I on LHS => +I on RHS)
+  const injections = Array.from({ length: N }, (): number[] => []);
   for (const br of netlist.branches) {
     if (br.component.type !== 'current_source') continue;
     const val = br.component.value;
     const ia = nodeIndex.get(br.nodeA);
     const ib = nodeIndex.get(br.nodeB);
-    if (ia !== undefined) b[ia] = b[ia]! - val;
-    if (ib !== undefined) b[ib] = b[ib]! + val;
+    if (ia !== undefined) injections[ia]!.push(-val);
+    if (ib !== undefined) injections[ib]!.push(val);
   }
+  injections.forEach((terms, i) => { b[i] = currentSum(terms); });
 
   // Stamp voltage-enforcing branches (voltage sources, closed switches, ammeters)
   // Unknown i_k flows nodeA -> nodeB internally:
@@ -662,20 +675,21 @@ export function solveMNA(circuit: CircuitDiagram | ElectricalNetlist, options: {
     }
   }
   let kclMaxError = 0;
-  const nodeNetCurrent = new Map<number, number>();
+  const nodeCurrents = new Map(netlist.nodes.map(node => [node.id, [] as number[]]));
   for (const r of branchResults) {
     // Current leaves nodeA (+r.current) and enters nodeB (-r.current)
-    nodeNetCurrent.set(r.nodeA, (nodeNetCurrent.get(r.nodeA) ?? 0) + r.current);
-    nodeNetCurrent.set(r.nodeB, (nodeNetCurrent.get(r.nodeB) ?? 0) - r.current);
+    nodeCurrents.get(r.nodeA)!.push(r.current);
+    nodeCurrents.get(r.nodeB)!.push(-r.current);
   }
   let maxBranchCurrent = 0;
   for (const r of branchResults) {
     if (Math.abs(r.current) > maxBranchCurrent) maxBranchCurrent = Math.abs(r.current);
   }
-  for (const sum of nodeNetCurrent.values()) {
+  for (const terms of nodeCurrents.values()) {
+    const sum = currentSum(terms);
+    if (!Number.isFinite(sum)) return invalidMagnitude('El balance de corriente está fuera del rango numérico.');
     if (Math.abs(sum) > kclMaxError) kclMaxError = Math.abs(sum);
   }
-  if (![...nodeNetCurrent.values()].every(Number.isFinite)) return invalidMagnitude('El balance de corriente está fuera del rango numérico.');
   const kclPassed = kclMaxError <= REL_TOL * maxBranchCurrent + currentRounding;
 
   // 2. KVL branch voltage consistency against node potentials
