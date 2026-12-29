@@ -9,7 +9,7 @@ Consulta README.es.md para los requisitos y las instrucciones completas.
 El comando imprime la dirección
 http://127.0.0.1:4178 una vez que su propio servidor adquiere el puerto.
 
-El portátil firmado y el instalador Windows de 1.4.1 están pendientes.
+El portátil firmado y el instalador Windows de 1.4.2 están pendientes.
 Para el procedimiento de construcción, sigue docs/DISTRIBUCION.md. La biblioteca permanece
 en IndexedDB por perfil y origen. Exporta una copia antes de trasladarla.
 El menú Copias importa circuitos individuales y bibliotecas. El cifrado

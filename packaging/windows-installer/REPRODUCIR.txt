@@ -1,4 +1,4 @@
-Candidata privada 1.4.1. No añadir el instalador ni sus dependencias binarias a Git.
+Candidata privada 1.4.2. No añadir el instalador ni sus dependencias binarias a Git.
 El script preparar.py toma la versión del package.json y verifica que coincida
 con el manifiesto real. construir.sh pasa esa versión a Go, NSIS y al nombre
 del fichero de salida. No modifica la ruta ni el origen 5184 de la prueba.
@@ -17,7 +17,7 @@ Herramientas requeridas (no incluidas):
 - node.exe (Windows x64 oficial fijado en scripts/node-runtime.json), su licencia
   LICENSE-NODE.txt, SHASUMS256.txt, SHASUMS256.txt.sig y node-key.asc oficial.
 El script comprueba la firma oficial y el hash de node.exe. No firma el .exe final.
-El resultado de esta ruta de construcción para 1.4.1 queda pendiente de comprobar
+El resultado de esta ruta de construcción para 1.4.2 queda pendiente de comprobar
 con esos insumos y en Windows nativo. No es un instalador publicado ni firmado.
 No relajes controles de seguridad. Antes de probar actualización, conserva una
 copia de biblioteca y usa una cuenta/perfil de prueba; no instales sobre datos reales.

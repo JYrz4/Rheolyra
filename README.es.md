@@ -4,7 +4,7 @@
 
 Rheolyra es un laboratorio de navegador sin conexión para dibujar y resolver circuitos lineales DC y circuitos AC sinusoidales en régimen permanente. El laboratorio DC incluye métodos académicos, aprendizaje guiado, ejercicios y exámenes. En AC incorpora componentes reactivos, fasores RMS, sondas diferenciales, barridos lineales o logarítmicos y diagramas de Bode.
 
-**Rheolyra 1.4.1** · [Notas de publicación](docs/RELEASE-1.4.1.md#español) · [Registro de cambios](CHANGELOG.md) · [Guía de corriente alterna](docs/AC-EXPERIMENTAL.md).
+**Rheolyra 1.4.2** · [Notas de publicación](docs/RELEASE-1.4.2.md#español) · [Registro de cambios](CHANGELOG.md) · [Guía de corriente alterna](docs/AC-EXPERIMENTAL.md).
 
 ![Diagramas de Bode de módulo y fase junto a un filtro RC en el editor](docs/screenshots/12-ac-bode.png)
 
@@ -12,7 +12,7 @@ Rheolyra es un laboratorio de navegador sin conexión para dibujar y resolver ci
 
 ## Abrir la aplicación
 
-**Distribución.** Rheolyra 1.4.1 es una actualización correctiva distribuida como código fuente. Sigue las instrucciones siguientes para compilarla o ejecutarla. El paquete portátil firmado y el instalador Windows de esta versión no están disponibles.
+**Distribución.** Rheolyra 1.4.2 es una actualización correctiva distribuida como código fuente. Sigue las instrucciones siguientes para compilarla o ejecutarla. El paquete portátil firmado y el instalador Windows de esta versión no están disponibles.
 
 **Windows 11 x64, desde código fuente (sin administrador).** Instala Node.js x64 oficial [24.24.0](https://nodejs.org/) según [`.node-version`](.node-version), con npm y PATH. Extrae íntegramente el ZIP del repositorio y abre PowerShell en su carpeta raíz (donde está `package.json`):
 
@@ -34,7 +34,7 @@ npm run dev
 
 Abre la URL local que imprime Vite. Usa `npm run start` para servir la compilación verificada con el origen del paquete. El comando imprime la dirección local.
 
-Los proyectos se guardan en IndexedDB, vinculados al perfil y al origen exacto del navegador. La distribución y el servidor de producción usan `http://127.0.0.1:4178`. La prueba histórica de instalador Windows usa 5184; no hay un instalador público firmado para 1.4.1. El servidor de desarrollo utiliza el puerto 5173. Exporta una copia al cambiar de perfil, origen o equipo.
+Los proyectos se guardan en IndexedDB, vinculados al perfil y al origen exacto del navegador. La distribución y el servidor de producción usan `http://127.0.0.1:4178`. La prueba histórica de instalador Windows usa 5184; no hay un instalador público firmado para 1.4.2. El servidor de desarrollo utiliza el puerto 5173. Exporta una copia al cambiar de perfil, origen o equipo.
 
 La familia 1.4 usa una biblioteca separada de 1.3.1, incluso en el mismo origen. Las versiones compatibles de desarrollo, candidata y estable 1.4 comparten biblioteca en un mismo perfil y origen. Para pasar de 1.3.1, exporta la biblioteca completa, conserva el archivo original e importa una copia en 1.4 con **Combinar**. Para volver, abre la biblioteca anterior con 1.3.1 o restaura en 1.3.1 el archivo original. Una copia de esquema 3 no reconstruye una biblioteca 1.3.1 que se haya sobrescrito previamente y carezca de copia compatible.
 

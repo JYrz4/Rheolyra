@@ -2,7 +2,7 @@
 
 ## 1. Primer arranque y funcionamiento sin conexión
 
-La candidata privada 1.4.1 se prepara como **código fuente**, no como instalador ni paquete portátil firmado.
+La candidata privada 1.4.2 se prepara como **código fuente**, no como instalador ni paquete portátil firmado.
 
 1. Usa la versión de Node.js indicada en `.node-version` e instala dependencias con `npm ci --ignore-scripts` desde la carpeta del proyecto.
 2. Para uso habitual, compila con `npm run build` y ejecuta `npm run start`. Abre la dirección que imprime el servidor (normalmente `http://127.0.0.1:4178`) y deja abierta su consola mientras trabajas. En PowerShell, usa `npm.cmd` si la política bloquea `npm.ps1`.
