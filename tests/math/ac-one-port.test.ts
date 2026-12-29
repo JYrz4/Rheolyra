@@ -66,3 +66,33 @@ it('resolves passive tails at the exact potential of their connected node', () =
   const excited = solveAcMna([...branches, {id:'i',type:'current_source',nodeA:0,nodeB:4,value:0.001}], 73);
   expect(excited.voltages.get(4)).not.toEqual(excited.voltages.get(3));
 });
+
+it('certifies a weakly connected passive tree with an off-resonance parallel LC', () => {
+  // At 94.79 Hz the parallel susceptances differ by over four orders of magnitude.
+  // KCL at node 3 forces V3=V2. The remaining capacitor then forces V2=0.
+  const network: AcBranch[] = [source,
+    { id: 'weak', type: 'capacitor', nodeA: 2, nodeB: 0, value: 1.213e-9 },
+    { id: 'l', type: 'inductor', nodeA: 3, nodeB: 2, value: 2.328e-6 },
+    { id: 'c', type: 'capacitor', nodeA: 2, nodeB: 3, value: 9.379e-5 },
+  ];
+  const result = solveAcMna(network, 94.79);
+  expect(result.voltages.get(3)).toEqual({ re: 0, im: 0 });
+  for (const branch of result.branches.slice(1)) expect(Math.hypot(branch.current.re, branch.current.im)).toBe(0);
+});
+
+it('recognizes grounded zero drops when an ideal short returns the entire injection', () => {
+  const result = solveAcMna([
+    { ...source, value: 24.3, phaseDeg: 90 },
+    { id: 'weak', type: 'capacitor', nodeA: 2, nodeB: 0, value: 1.346e-8 },
+    { id: 'l', type: 'inductor', nodeA: 3, nodeB: 0, value: 0.006616 },
+    { id: 'short', type: 'voltage_source', nodeA: 4, nodeB: 2, value: 0 },
+    { id: 'open', type: 'voltage_source', nodeA: 5, nodeB: 3, value: 49.84, phaseDeg: 180 },
+    { id: 'i', type: 'current_source', nodeA: 4, nodeB: 2, value: 0.4798, phaseDeg: 180 },
+    { id: 'c', type: 'capacitor', nodeA: 4, nodeB: 2, value: 7.189e-6 },
+    r('return', 3, 4, 100.4),
+  ], 73.96);
+  expect(result.diagnostics.parameterSensitivity).toBe('ordinary');
+  for (const id of [2, 3, 4]) expect(result.voltages.get(id)).toEqual({ re: 0, im: 0 });
+  expect(result.voltages.get(5)!.re).toBeCloseTo(-49.84, 12);
+  expect(result.branches.find(b => b.id === 'short')!.current.re).toBeCloseTo(0.4798, 12);
+});

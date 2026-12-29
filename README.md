@@ -4,7 +4,7 @@
 
 Rheolyra is an open-source educational project built by a student, for students. It is an offline browser laboratory for students and educators learning to draw and analyse linear DC and steady-state sinusoidal AC circuits. The DC laboratory includes academic methods, guided work, exercises and exams. The AC laboratory includes reactive components, RMS phasors, differential probes, and linear or logarithmic frequency sweeps with Bode plots.
 
-**Rheolyra 1.4.1** · [Release notes](docs/RELEASE-1.4.1.md#english) · [Change log](CHANGELOG.md) · [AC guide](docs/AC-EXPERIMENTAL.md).
+**Rheolyra 1.4.2** · [Release notes](docs/RELEASE-1.4.2.md#english) · [Change log](CHANGELOG.md) · [AC guide](docs/AC-EXPERIMENTAL.md).
 
 ![Magnitude and phase Bode plots beside an RC filter in the editor](docs/screenshots/12-ac-bode.png)
 
@@ -12,7 +12,7 @@ Rheolyra is an open-source educational project built by a student, for students.
 
 ## Run the application
 
-**Distribution.** Rheolyra 1.4.1 is a corrective update distributed as source code. Build or run it from source using the instructions below. A signed portable package and Windows installer for this version are not available.
+**Distribution.** Rheolyra 1.4.2 is a corrective update distributed as source code. Build or run it from source using the instructions below. A signed portable package and Windows installer for this version are not available.
 
 **Windows 11 x64, source (no administrator needed).** Install the official Node.js x64 version [24.24.0](https://nodejs.org/) from [`.node-version`](.node-version), with npm and PATH enabled. Extract the repository ZIP fully, open PowerShell in its root (the folder containing `package.json`) and run:
 
@@ -34,7 +34,7 @@ npm run dev
 
 Open the loopback URL printed by Vite. Use `npm run start` for the verified production server on the portable origin. This command prints the verified server address.
 
-Projects live in IndexedDB and are associated with the browser profile and exact origin. The signed portable design and source production server use `http://127.0.0.1:4178`. The separate historical Windows test-installer uses port 5184; a signed public installer for 1.4.1 is not available. The Vite development server uses port 5173. Export a backup before moving between profiles, origins, or computers. The application UI and full user manual are currently in Spanish.
+Projects live in IndexedDB and are associated with the browser profile and exact origin. The signed portable design and source production server use `http://127.0.0.1:4178`. The separate historical Windows test-installer uses port 5184; a signed public installer for 1.4.2 is not available. The Vite development server uses port 5173. Export a backup before moving between profiles, origins, or computers. The application UI and full user manual are currently in Spanish.
 
 The 1.4 family uses a library separate from 1.3.1, even on the same origin. Compatible 1.4 development, RC and stable builds use the same library on the same profile and origin. To move from 1.3.1, export its complete library, retain the original file, and import a copy into 1.4 using **Merge**. To return to 1.3.1, use its existing library or restore that original file in 1.3.1. A schema 3 backup cannot be used to reconstruct a 1.3.1 library that was previously overwritten and has no compatible copy.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.2] - Candidata privada RHE-304
+
+- Conserva las corrientes DC pequeñas frente a grandes inyecciones opuestas con suma compensada.
+- Evita residuos fasoriales artificiales de fases opuestas y certifica árboles pasivos AC fuera de resonancia.
+- Propaga referencias de potencial cero por equipotenciales demostrados; mantiene los controles de singularidad y cierre.
+- Conserva la familia 1.4, el esquema de biblioteca y los umbrales existentes. Sin funciones transitorias.
+
 ## [1.4.1] — Correcciones RHE-300 y RHE-301
 
 - Las corrientes de elementos con valores muy dispares (por ejemplo 1 µΩ en serie con 1 GΩ) ya no se obtienen restando potenciales casi iguales. El error llegaba al 3,6 % sin que las comprobaciones lo señalaran. La tolerancia de KCL, KVL y potencia se mide ahora contra las magnitudes reales del circuito.

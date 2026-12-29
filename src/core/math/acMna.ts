@@ -46,8 +46,19 @@ const inRange = (v: number) => Number.isFinite(v) && Math.abs(v) >= 1e-100 && Ma
 const relative = (error: number, reference: number) => reference === 0 && error === 0 ? 0 : error / reference;
 const sumMagnitudes = (values: AcComplex[]) => values.reduce((sum, v) => sum + abs(v), 0);
 const phasor = (branch: AcBranch) => {
-  const phase = ((branch.phaseDeg ?? 0) % 360) * Math.PI / 180;
-  return complex(branch.value * Math.cos(phase), branch.value * Math.sin(phase));
+  // Reduce in degrees before converting to radians. Opposite sources then
+  // share one residual angle and cardinal phases have exact zero components.
+  const degrees = (branch.phaseDeg ?? 0) % 360;
+  const quadrant = Math.round(degrees / 90);
+  const residual = (degrees - 90 * quadrant) * Math.PI / 180;
+  const x = branch.value * Math.cos(residual);
+  const y = branch.value * Math.sin(residual);
+  switch ((quadrant + 4) % 4) {
+    case 1: return complex(-y, x);
+    case 2: return complex(-x, -y);
+    case 3: return complex(y, -x);
+    default: return complex(x, y);
+  }
 };
 
 function checkTopology(branches: readonly AcBranch[], nodes: number[]) {
@@ -123,11 +134,20 @@ function certifiesHomogeneousMode(
   const ids = [...interior].sort((a, b) => a - b);
   const index = new Map(ids.map((id, i) => [id, i]));
   const n = ids.length;
+  // This connected component has n interior vertices plus the port. If the
+  // parallel groups form a tree, leaf KCL forces zero drop on each group
+  // whose net admittance is certified nonzero, regardless of scale elsewhere.
+  const parallel = new Map<string, AcComplex[]>();
+  const gamma = 64 * Number.EPSILON * (n + branches.length);
   const terms = Array.from({ length: n }, () => Array.from({ length: n }, () => [] as AcComplex[]));
   const rowWeight = new Array<number>(n).fill(0);
   for (const b of branches) {
     const y = admittance(b, omega);
     const a = index.get(b.nodeA), z = index.get(b.nodeB);
+    const key = Math.min(a ?? n, z ?? n) + ':' + Math.max(a ?? n, z ?? n);
+    const group = parallel.get(key) ?? [];
+    group.push(y);
+    parallel.set(key, group);
     if (a !== undefined) {
       terms[a]![a]!.push(y);
       rowWeight[a]! += abs(y);
@@ -143,13 +163,14 @@ function certifiesHomogeneousMode(
       rowWeight[z]! += abs(y);
     }
   }
+  if (parallel.size === n && [...parallel.values()].every(group =>
+    gamma * sumMagnitudes(group) < 1e-6 * abs(complexSum(group)))) return true;
   const normalized = terms.map((row, i) => row.map(cell => scale(complexSum(cell), 1 / rowWeight[i]!)));
   try {
     const { rows, cols, inverseColumns } = solveAcLinear(normalized, ids.map(() => complex()));
     // Verify the inverse against the grounded, row-normalized matrix. Include
     // a margin for stamp and dot-product rounding relative to the uncancelled
     // row sums. A small ||I - C A||∞ with that margin rules out a null mode.
-    const gamma = 64 * Number.EPSILON * (n + branches.length);
     return ids.every((_, i) => {
       const row = inverseColumns.map((column, j) => scale(column[i]!, 1 / cols[i]! / rows[j]!));
       let defect = gamma * sumMagnitudes(row);
@@ -339,6 +360,22 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
     .filter(b => b.type !== 'current_source' || b.value !== 0)
     .map(b => ({ id: b.id, nodeA: b.nodeA, nodeB: b.nodeB,
       kind: isPassive(b) ? 'passive' as const : b.value === 0 ? 'short' as const : 'source' as const })));
+  // After a successful solve, a passive branch known to carry zero current
+  // has exactly zero drop. Propagate ground only across proven equipotentials.
+  const equal = new Map<number, number[]>();
+  for (const { b } of stamped) {
+    if (!(isPassive(b) && currentFree.has(b.id)) && !(b.type === 'voltage_source' && b.value === 0)) continue;
+    for (const [from, to] of [[b.nodeA, b.nodeB], [b.nodeB, b.nodeA]] as const) {
+      const adjacent = equal.get(from) ?? [];
+      adjacent.push(to);
+      equal.set(from, adjacent);
+    }
+  }
+  const grounded = new Set([0]);
+  for (const node of grounded) {
+    voltages.set(node, complex());
+    for (const other of equal.get(node) ?? []) grounded.add(other);
+  }
   const potentialScale = Math.max(...[...voltages.values()].map(abs));
   const currentRounding = new Array<number>(size).fill(0);
   let powerRounding = 0;
@@ -401,7 +438,8 @@ export function solveAcMna(branches: readonly AcBranch[], frequencyHz: number): 
   // cancellation, so it remains informative for a one-node resonant tank.
   const weights = perturbation.map((value, j) => value / solved.rows[j]!);
   const inverseCoefficient = (column: AcComplex[], index: number | undefined) =>
-    index === undefined ? complex() : scale(column[index]!, 1 / solved.cols[index]!);
+    index === undefined || (index < nodeIds.length && grounded.has(nodeIds[index]!))
+      ? complex() : scale(column[index]!, 1 / solved.cols[index]!);
   const relativeResponse = (a: number | undefined, b: number | undefined, value: AcComplex) => {
     let bound = 0;
     for (const [j, column] of solved.inverseColumns.entries()) {

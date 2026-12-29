@@ -54,7 +54,7 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     const development = buildHistorical(root, 'development', devRevision);
     const rc2 = buildHistorical(root, 'rc2', rc2Revision);
     const release = loadVerifiedApp(resolve('dist'));
-    expect(release.identity.version).toBe('1.4.1');
+    expect(release.identity.version).toBe('1.4.2');
     const app = { ...stable };
     server = await startStaticServer(app, 0);
     const bind = server.server.address();
@@ -138,7 +138,7 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     const response = await page.goto(origin);
     expect(response?.headers()['content-security-policy']).toContain("connect-src 'none'");
     expect(response?.headers()['content-security-policy']).toContain("worker-src 'self'");
-    await expect(page.locator('.dev-version')).toHaveText('1.4.1');
+    await expect(page.locator('.dev-version')).toHaveText('1.4.2');
     await page.click('[data-mode="library"]');
     await expect(page.locator('[data-lib-tab="saved"]')).toContainText('(3)');
     await expect(page.locator('#library-host')).toContainText('Proyecto guardado en RC2');
@@ -155,7 +155,7 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
     expect((await worker).url()).toMatch(/\/assets\/.*\.js$/);
     await expect(page.locator('#ac-sweep-output')).toContainText('101 puntos finitos');
     const released = await downloadBackup(page);
-    expect(released.payload.appVersion).toBe('1.4.1');
+    expect(released.payload.appVersion).toBe('1.4.2');
     expect(released.payload.checksum).toBe(rc.payload.checksum);
 
     await page.close();
@@ -185,17 +185,18 @@ test('updates and rolls back real builds on one origin, and sweeps with producti
   }
 });
 
-test('1.4.0 to 1.4.1 keeps a real library and rollback on the same origin', async ({ browser }) => {
+for (const [oldVersion, oldSha] of [['1.4.0', 'e95854dc61e361bba14f2f40ed19aaf5546e910a'], ['1.4.1', '333ed5571569408a3bcb4ff621a7fd9bc0cb4ad1']] as const) {
+  test(`${oldVersion} to 1.4.2 keeps a real library and rollback on the same origin`, async ({ browser }) => {
   test.setTimeout(90_000);
   const root = mkdtempSync(resolve('.rhy-browser-versions-'));
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const clean = await browser.newContext();
   let server: Awaited<ReturnType<typeof startStaticServer>> | undefined;
   try {
-    const old = buildHistorical(root, 'release-140', 'e95854dc61e361bba14f2f40ed19aaf5546e910a');
+    const old = buildHistorical(root, 'previous-release', oldSha);
     const corrected = loadVerifiedApp(resolve('dist'));
-    expect(old.identity.version).toBe('1.4.0');
-    expect(corrected.identity.version).toBe('1.4.1');
+    expect(old.identity.version).toBe(oldVersion);
+    expect(corrected.identity.version).toBe('1.4.2');
     const app = { ...old };
     server = await startStaticServer(app, 0);
     const bind = server.server.address();
@@ -233,7 +234,7 @@ test('1.4.0 to 1.4.1 keeps a real library and rollback on the same origin', asyn
     await page.locator('#project-name-in').press('Tab');
     await expect(page.locator('#save-status-pill')).toContainText('Borrador protegido');
     const before = await downloadBackup(page);
-    expect(before.payload.appVersion).toBe('1.4.0');
+    expect(before.payload.appVersion).toBe(oldVersion);
     expect(before.payload.projects).toHaveLength(2);
     expect(before.payload.snapshots).toHaveLength(1);
     expect(before.payload.trash).toHaveLength(1);
@@ -243,9 +244,9 @@ test('1.4.0 to 1.4.1 keeps a real library and rollback on the same origin', asyn
     Object.assign(app, corrected);
     page = await context.newPage();
     await page.goto(origin);
-    await expect(page.locator('.dev-version')).toHaveText('1.4.1');
+    await expect(page.locator('.dev-version')).toHaveText('1.4.2');
     const upgraded = await downloadBackup(page);
-    expect(upgraded.payload.appVersion).toBe('1.4.1');
+    expect(upgraded.payload.appVersion).toBe('1.4.2');
     expect(upgraded.payload.checksum).toBe(before.payload.checksum);
     await page.click('[data-mode="library"]');
     await page.locator('.card').filter({ hasText: 'Filtro AC en 1.4.0' }).locator('[data-open-proj]').click();
@@ -260,7 +261,7 @@ test('1.4.0 to 1.4.1 keeps a real library and rollback on the same origin', asyn
     page = await context.newPage();
     await page.goto(origin);
     const returned = await downloadBackup(page);
-    expect(returned.payload.appVersion).toBe('1.4.0');
+    expect(returned.payload.appVersion).toBe(oldVersion);
     expect(returned.payload.checksum).toBe(before.payload.checksum);
 
     Object.assign(app, corrected);
@@ -279,3 +280,4 @@ test('1.4.0 to 1.4.1 keeps a real library and rollback on the same origin', asyn
     rmSync(root, { recursive: true, force: true });
   }
 });
+}
